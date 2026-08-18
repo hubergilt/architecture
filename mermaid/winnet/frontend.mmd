@@ -1,0 +1,43 @@
+---
+title: Frontend Network Architecture
+---
+flowchart TD
+
+    subgraph CLIENT["Client layer - The entry point where end users initiate secure connections—via HTTPS for standard browser traffic or VPN for remote encrypted access—to interact with the frontend application"]
+        U1["User workstation\nHTTPS browser traffic"]
+        U2["VPN user\nRemote encrypted access"]
+    end
+
+    subgraph DMZ["Edge / DMZ - This layer sits between the public internet and the internal network, acting as a buffer zone, before traffic hits the main servers, it often passes through a global edge network"]
+        VPN["VPN gateway\nTerminates VPN tunnels"]
+        FW["Firewall\nPacket filtering, L3/L4 rules"]
+        LB["Load balancer\nDistributes across backends"]
+    end
+
+    subgraph BACKEND["Backend / internal - This acts as a single entry point for the frontend to communicate with backend services, where web servers process requests and serve the frontend application"]
+        WAF["WAF\nL7 inspection, OWASP threats"]
+        WEB1["Web 1 — IIS\nApp server instance A"]
+        WEB2["Web 2 — IIS\nApp server instance B"]
+    end
+
+    U1 -- "HTTPS 443" --> FW
+    U2 -- "VPN tunnel" --> VPN
+    VPN -. "internal handoff" .-> FW
+    FW -- "allow 443" --> LB
+    LB -- "load balanced" --> WAF
+    WAF -- "filtered · HTTP/S" --> WEB1
+    WAF -- "filtered · HTTP/S" --> WEB2
+
+    classDef client fill:#E1F5EE,stroke:#0F6E56,color:#085041
+    classDef security fill:#FAECE7,stroke:#993C1D,color:#712B13
+    classDef routing fill:#EEEDFE,stroke:#534AB7,color:#3C3489
+    classDef waf fill:#FAEEDA,stroke:#854F0B,color:#633806
+    classDef web fill:#E6F1FB,stroke:#185FA5,color:#0C447C
+    classDef neutral fill:#F1EFE8,stroke:#5F5E5A,color:#444441
+
+    class U1,U2 client
+    class FW security
+    class LB routing
+    class VPN neutral
+    class WAF waf
+    class WEB1,WEB2 web

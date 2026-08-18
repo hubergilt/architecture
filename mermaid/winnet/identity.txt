@@ -1,0 +1,54 @@
+---
+title: Identity & directory services — the identity and network infrastructure backbone of the application — the invisible layer that every other component depends on before it can do anything useful
+---
+flowchart TB
+
+  subgraph CLIENT["Client layer"]
+    direction TB
+    U1["User workstation"]
+  end
+
+  subgraph WEB_TIER["Web tier"]
+    WEB1["Web server IIS"]
+  end
+
+  subgraph APP_TIER["Application tier"]
+    APP1["App server .NET"]
+  end
+
+  subgraph IDENTITY["Identity tier - the core of the whole diagram. The two domain controllers are the authority on who every user and machine is, what groups they belong to, and what they are allowed to do"]
+    DCVIP["Domain controllers\nAD1 primary · AD2 secondary"]
+  end
+
+  subgraph DIRECTORY["Directory services tier - the network plumbing that makes everything else findable and reachable"]
+    DNSVIP["DNS servers\nDNS1 primary · DNS2 secondary"]
+    DHCP["DHCP server"]
+  end
+
+  %% DNS resolution first
+  U1 -->|"DNS lookup"| DNSVIP
+  WEB1 -->|"DNS lookup"| DNSVIP
+  APP1 -->|"DNS lookup"| DNSVIP
+
+  %% Authentication
+  U1 -.->|"Kerberos"| DCVIP
+  WEB1 -.->|"Kerberos"| DCVIP
+  APP1 -.->|"LDAP"| DCVIP
+
+  %% DC feeds directory services
+  DCVIP -->|"zone data"| DNSVIP
+  DCVIP -->|"authorise"| DHCP
+
+  classDef client  fill:#E1F5EE,stroke:#0F6E56,color:#085041
+  classDef web     fill:#E1F5EE,stroke:#0F6E56,color:#085041
+  classDef app     fill:#EEEDFE,stroke:#534AB7,color:#3C3489
+  classDef dc      fill:#FAECE7,stroke:#993C1D,color:#712B13
+  classDef dns     fill:#FAEEDA,stroke:#854F0B,color:#633806
+  classDef neutral fill:#F1EFE8,stroke:#5F5E5A,color:#444441
+
+  class U1 client
+  class WEB1 web
+  class APP1 app
+  class DCVIP dc
+  class DNSVIP dns
+  class DHCP neutral

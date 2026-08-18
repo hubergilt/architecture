@@ -1,0 +1,27 @@
+@startuml
+skin rose
+title Certificate Autoenrollment State Machine
+
+[*] --> PolicyCheck : GPO triggers enrollment
+PolicyCheck --> TemplateSelect : AEPolicy=7 found
+PolicyCheck --> [*] : AEPolicy not set
+
+TemplateSelect --> KeyGeneration : matching template found
+TemplateSelect --> [*] : no eligible template
+
+KeyGeneration --> CSRCreation : private key generated
+CSRCreation --> Submission : CSR built
+Submission --> Pending : CA requires approval
+Submission --> Issued : auto-approved
+
+Pending --> Issued : admin approves
+Pending --> Denied : admin denies
+Denied --> [*]
+
+Issued --> Installed : cert stored in My store
+Installed --> [*] : enrollment complete
+
+Installed --> RenewalCheck : scheduled check
+RenewalCheck --> CSRCreation : cert expires within 20%
+RenewalCheck --> Installed : cert still valid
+@enduml

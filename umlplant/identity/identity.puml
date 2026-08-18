@@ -1,0 +1,157 @@
+@startnwdiag
+
+skin rose
+
+<style>
+nwdiagDiagram {
+  network {
+    BackGroundColor #3A3A3A
+    LineColor #888888
+    LineThickness 2.0
+    FontSize 11
+    FontColor #brown
+    FontStyle bold
+  }
+  server {
+    LineThickness 1.0
+    FontSize 11
+    FontColor #maroon
+  }
+  arrow {
+    ' Arrow line color and address label font
+    FontSize 11
+    FontColor #black
+    FontName Monospaced
+    LineColor #gray
+  }
+  group {
+    LineColor #CC4400
+    LineThickness 1.5
+    FontColor #indigo
+    FontSize 10
+    FontStyle bold
+    Margin 5
+    Padding 5
+  }
+  legend {
+    BackGroundColor #lavender
+    LineColor #maroon
+    FontColor #navy
+  }
+}
+</style>
+
+title Identity & Directory Services — ad.lab
+skinparam titleFontSize 20
+skinparam titleFontColor #maroon
+
+nwdiag {
+
+  ' ── Internet (cloud peer, no busbar) ──────────
+  internet [shape = cloud, description = "Internet\n/ WAN"]
+  internet -- fw_dmz
+
+  ' ── DMZ — 192.168.124.0/24 ───────────────────
+  group {
+    color       = "#FFD0A8"
+    description = "DMZ tier"
+    vpn01
+    web01
+    waf01
+  }
+
+  network dmz {
+    address = "192.168.124.0/24"
+    color   = "#E65100"
+    width   = full
+
+    fw_dmz  [address = "192.168.124.1",  description = "fw_dmz\nFirewall / router",  shape = node]
+    vpn01   [address = "192.168.124.10", description = "vpn01\nRRAS / IKEv2\nWin 2025 Core"]
+    web01   [address = "192.168.124.11", description = "web01\nIIS\nWin 2025 Core"]
+    waf01   [address = "192.168.124.12", description = "waf01\nReverse proxy / WAF\nWin 2025 Core"]
+  }
+
+  ' ── LAN — 192.168.123.0/24 ───────────────────
+
+  ' Identity tier group
+  group {
+    color       = "#D1C4E9"
+    description = "Identity tier"
+    ad01
+    ad02
+  }
+
+  ' PKI tier group
+  group {
+    color       = "#B2DFDB"
+    description = "PKI tier"
+    ca01
+    ca02
+  }
+
+  ' Application & services tier group
+  group {
+    color       = "#BBDEFB"
+    description = "Application & services tier"
+    app01
+    dhcp01
+    fs01
+  }
+
+  ' Jump host gets its own group (cannot be in two groups)
+  group {
+    color       = "#F0F0F0"
+    description = "Bastion / jump host"
+    jump01
+  }
+
+  network lan {
+    address = "192.168.123.0/24"
+    color   = "#1565C0"
+    width   = full
+
+    fw_lan  [address = "192.168.123.1",  description = "fw_lan\nLAN gateway",         shape = node]
+
+    ' dual-homed DMZ VMs — second leg on LAN
+    vpn01   [address = "192.168.123.20"]
+    web01   [address = "192.168.123.21"]
+    waf01   [address = "192.168.123.22"]
+
+    ' identity tier
+    ad01    [address = "192.168.123.34", description = "ad01 (win19)\nPrimary DC · DNS1\nWin Server 2019 Core"]
+    ad02    [address = "192.168.123.35", description = "ad02 (win22)\nReplica DC\nWin Server 2022 Core"]
+
+    ' PKI tier
+    ca01    [address = "192.168.123.38", description = "ca01\nOffline root CA\nWin Server 2022 Core\n(NIC disabled)"]
+    ca02    [address = "192.168.123.39", description = "ca02\nIssuing CA · ADCS\nWin Server 2022 Core"]
+
+    ' application & services tier
+    app01   [address = "192.168.123.40", description = "app01\nApp server · .NET\nWin Server 2025 Core"]
+    dhcp01  [address = "192.168.123.36", description = "dhcp01 (win25)\nDHCP · scope .50–200\nWin Server 2025 Core"]
+    fs01    [address = "192.168.123.37", description = "fs01 (win25)\nFile server · DNS2\nWin Server 2025 Core"]
+
+    ' bastion
+    jump01  [address = "192.168.123.41", description = "jump01\nBastion · RDP GW\nWin Server 2025 Core"]
+  }
+
+  ' ── MGMT — 192.168.125.0/24 ──────────────────
+  network mgmt {
+    address = "192.168.125.0/24"
+    color   = "#2E7D32"
+    width   = full
+
+    hypervisor [address = "192.168.125.1",  description = "hypervisor\nlibvirt / KVM host", shape = node]
+    jump01     [address = "192.168.125.10"]
+  }
+
+}
+
+legend
+  ad01/ad02         : Primary and replica DCs, DNS is implicit on both
+  ca01              : NIC present but disabled in libvirt (virsh detach-interface)
+  vpn01/web01/waf01 : dual-homed — appear on dmz AND lan (nwdiag jump-line)
+  jump01            : spans lan AND mgmt networks via nwdiag jump-line
+  Network colors    : DMZ=orange · LAN=blue · MGMT=green
+end legend
+
+@endnwdiag

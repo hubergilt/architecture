@@ -1,0 +1,57 @@
+---
+title: [Backend architecture]
+---
+flowchart TB
+
+  subgraph WEB["Web tier - the entry point for all incoming traffic. The two IIS servers receive HTTP requests from the outside world (browsers, mobile apps, external clients)"]
+    WEB1["Web 1 IIS"]
+    WEB2["Web 2 IIS"]
+  end
+
+  subgraph GATEWAY["Gateway tier - the traffic controller sitting between the web and app tiers. The API Gateway is the single choke point through which every request must pass"]
+    API["API Gateway\nRouting, auth, rate-limit"]
+  end
+
+  subgraph APP["Application tier - where the actual business logic lives. The two .NET app servers process the routed requests"]
+    APP1["App 1 .NET"]
+    APP2["App 2 .NET"]
+  end
+
+  subgraph DATA["Data tier - persistent storage, split into two types"]
+    SQL1[("SQL Primary")]
+    SQL2[("SQL Secondary")]
+    FS["File Server"]
+    FS2["File Server\n(standby)"]
+  end
+
+  %% Web → Gateway (all traffic through API GW)
+  WEB1 -->|"HTTPS"| API
+  WEB2 -->|"HTTPS"| API
+
+  %% Gateway → App (routes to correct instance)
+  API -->|"REST"| APP1
+  API -->|"REST"| APP2
+
+  %% App → DB
+  APP1 -->|"SQL"| SQL1
+  APP2 -->|"SQL"| SQL1
+
+  %% DB Replication
+  SQL1 -.->|"replication"| SQL2
+
+  %% App → File storage
+  APP1 -->|"SMB"| FS
+  APP2 -->|"SMB"| FS
+  FS -.->|"sync"| FS2
+
+  classDef web     fill:#E1F5EE,stroke:#0F6E56,color:#085041
+  classDef gw      fill:#F1EFE8,stroke:#5F5E5A,color:#444441
+  classDef app     fill:#EEEDFE,stroke:#534AB7,color:#3C3489
+  classDef db      fill:#FAEEDA,stroke:#854F0B,color:#633806
+  classDef standby fill:#F1EFE8,stroke:#5F5E5A,color:#5F5E5A
+
+  class WEB1,WEB2 web
+  class API gw
+  class APP1,APP2 app
+  class SQL1,FS db
+  class SQL2,FS2 standby

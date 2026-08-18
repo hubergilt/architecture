@@ -1,0 +1,139 @@
+# ad.lab — firewall VM architecture
+direction: right
+
+# Global style
+style: {
+  font-size: 13
+}
+
+Internet: {
+  shape: cloud
+  label: "Internet\nwlp2s0\n192.168.18.12"
+  style: { fill: "#f0f0f0" }
+}
+
+# ==================== DMZ ====================
+dmz: {
+  shape: rectangle
+  label: "DMZ — 192.168.124.0/24"
+  style: {
+    fill: "#FFF3E0"
+    stroke: "#FF9800"
+    stroke-width: 3
+  }
+
+  fw01.dmz: {
+    label: | 
+**fw01**
+pfSense / OPNsense
+Firewall · Router · NAT
+    |
+    width: 190
+  }
+
+  vpn01: { label: "**vpn01**\nRRAS / IKEv2\nWin 2025 Core\n192.168.124.10" }
+  web01: { label: "**web01**\nIIS\nWin 2025 Core\n192.168.124.11" }
+  waf01: { label: "**waf01**\nReverse proxy\nWin 2025 Core\n192.168.124.12" }
+}
+
+# ==================== LAN ====================
+lan: {
+  shape: rectangle
+  label: "LAN — 192.168.123.0/24"
+  style: {
+    fill: "#E8EAF6"
+    stroke: "#3F51B5"
+    stroke-width: 3
+  }
+
+  fw01.lan: {
+    label: "**fw01**\nLAN gateway\n192.168.123.1"
+  }
+
+  # Identity Tier
+  identity: {
+    label: "Identity tier"
+    style: { fill: "#EDE7FF"; stroke: "#673AB7" }
+
+    ad01: { label: "**ad01 (win19)**\nPrimary DC · DNS1\nWin Server 2019\n192.168.123.34" }
+    ad02: { label: "**ad02 (win22)**\nReplica DC\nWin Server 2022\n192.168.123.35" }
+  }
+
+  # PKI Tier
+  pki: {
+    label: "PKI tier"
+    style: { fill: "#E1F5EE"; stroke: "#009688" }
+
+    ca01: { label: "**ca01**\nOffline root CA\nNIC unconfigured\nWin Server 2022\n192.168.123.38" }
+    ca02: { label: "**ca02**\nIssuing CA\nWin Server 2022\n192.168.123.39" }
+  }
+
+  # Services Tier
+  services: {
+    label: "Application & services tier"
+    style: { fill: "#E3F0FF"; stroke: "#2196F3" }
+
+    dhcp01: { label: "**dhcp01 (win25)**\nDHCP scope .50-200\nWin Server 2025\n192.168.123.36" }
+    fs01:   { label: "**fs01 (win25)**\nFile server · DNS2\nWin Server 2025\n192.168.123.37" }
+    app01:  { label: "**app01 (win25)**\nApp server · .NET\nWin Server 2025\n192.168.123.40" }
+
+    jump01.lan: { label: "**jump01 (win25)**\nBastion · RDP GW\nWin Server 2025\n192.168.123.41" }
+  }
+
+  # Cross-network legs
+  vpn01.lan: { label: "192.168.123.20" }
+  web01.lan: { label: "192.168.123.21" }
+  waf01.lan: { label: "192.168.123.22" }
+}
+
+# ==================== MGMT ====================
+mgmt: {
+  shape: rectangle
+  label: "MGMT — 192.168.125.0/24 (isolated)"
+  style: {
+    fill: "#EEEEEE"
+    stroke: "#666"
+    stroke-width: 3
+  }
+
+  hypervisor: { label: "**hypervisor**\nKVM · libvirt\n192.168.125.1" }
+  fw01.mgmt:  { label: "**fw01**\nmgmt console\n192.168.125.2" }
+  jump01.mgmt:{ label: "**jump01**\nmgmt leg\n192.168.125.10" }
+}
+
+# ==================== CONNECTIONS ====================
+
+Internet -> fw01.dmz
+
+# DMZ
+fw01.dmz -> vpn01
+fw01.dmz -> web01
+fw01.dmz -> waf01
+
+# LAN
+fw01.lan -> identity.ad01
+fw01.lan -> identity.ad02
+fw01.lan -> pki.ca01
+fw01.lan -> pki.ca02
+fw01.lan -> services.dhcp01
+fw01.lan -> services.fs01
+fw01.lan -> services.app01
+fw01.lan -> services.jump01.lan
+
+# Spanning connections (dashed)
+fw01.dmz -> fw01.lan   { style: { stroke-dash: 5 } }
+fw01.lan -> fw01.mgmt  { style: { stroke-dash: 5 } }
+services.jump01.lan -> jump01.mgmt { style: { stroke-dash: 5 } }
+
+# Legend
+legend: {
+  shape: rectangle
+  label: "Legend"
+  style: { fill: "#fafafa"; stroke: "#999" }
+
+  note: | 
+**fw01**   : Spans DMZ + LAN + MGMT
+**jump01** : Spans LAN + MGMT
+**ca01**   : NIC attached, IP unconfigured (air-gapped)
+  |
+}

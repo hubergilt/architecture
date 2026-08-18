@@ -1,0 +1,144 @@
+direction: down
+
+title: Frontend Network Architecture
+
+vars: {
+  d2-config: {
+    theme-id: 0
+  }
+}
+
+# ── Client Layer (left side) ────────────────────────
+Client_Layer: {
+  label: "Client Layer"
+  style: {
+    fill: "#eeeeee"
+    stroke: "#333333"
+  }
+
+  internal: {
+    label: "Internal Users\n(Domain-joined)"
+    shape: person
+  }
+  external: {
+    label: "External Users\n(Browser + Remote)"
+    shape: person
+  }
+}
+
+# ── Internal Network (upper right) ────────────────────────
+Internal_Network: {
+  label: "Internal Network"
+  style: {
+    fill: "#dddddd"
+    stroke: "#333333"
+  }
+
+  waf: {
+    label: "WAF\n(L7 - OWASP)"
+    shape: cloud
+    style: {
+      fill: "#ffe0e0"
+      stroke: "#cc0000"
+      stroke-dash: 3
+    }
+  }
+
+  web1: {
+    label: "Web 1 — IIS\n(Instance A)"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+  web2: {
+    label: "Web 2 — IIS\n(Instance B)"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+}
+
+# ── Edge / DMZ (lower right, below Internal) ────────────────────────
+Edge_DMZ: {
+  label: "Edge / DMZ"
+  style: {
+    fill: "#dddddd"
+    stroke: "#333333"
+  }
+
+  vpn: {
+    label: "VPN Gateway\n(Terminates tunnels)"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+  firewall: {
+    label: "Firewall\n(L3/L4)"
+    shape: cloud
+    style: {
+      fill: "#ffe0e0"
+      stroke: "#cc0000"
+      stroke-dash: 3
+    }
+  }
+  lb: {
+    label: "Load Balancer"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+}
+
+# Position the big containers
+Internal_Network.near: top-right
+Edge_DMZ.near: bottom-right
+Client_Layer.near: center-left
+
+# ── Connections ─────────────────────────
+
+# External → Firewall: label at source end to avoid crossing VPN Tunnel label
+Client_Layer.external -> Edge_DMZ.firewall: {
+  source-arrowhead.label: "HTTPS 443"
+  style.font-size: 11
+}
+
+# External → VPN: label at target end
+Client_Layer.external -> Edge_DMZ.vpn: {
+  target-arrowhead.label: "VPN Tunnel"
+  style.font-size: 11
+}
+
+# VPN → Firewall: simple mid-label, no competition
+Edge_DMZ.vpn -> Edge_DMZ.firewall: "handoff"
+
+# Internal → web1: label at source end
+Client_Layer.internal -> Internal_Network.web1: {
+  source-arrowhead.label: "HTTPS / Kerberos"
+  style.font-size: 11
+}
+
+# Internal → web2: label at target end
+Client_Layer.internal -> Internal_Network.web2: {
+  target-arrowhead.label: "HTTPS / Kerberos"
+  style.font-size: 11
+}
+
+# Firewall → LB → WAF: no competing labels, mid is fine
+Edge_DMZ.firewall -> Edge_DMZ.lb: "443"
+Edge_DMZ.lb -> Internal_Network.waf: "balanced"
+
+# WAF → web1: label at source end
+Internal_Network.waf -> Internal_Network.web1: {
+  source-arrowhead.label: "filtered"
+  style.font-size: 11
+}
+
+# WAF → web2: label at target end
+Internal_Network.waf -> Internal_Network.web2: {
+  target-arrowhead.label: "filtered"
+  style.font-size: 11
+}

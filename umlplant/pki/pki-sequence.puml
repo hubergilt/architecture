@@ -1,0 +1,55 @@
+@startuml
+skin rose
+title Phase 4 PKI Ceremony Sequence
+
+actor Admin
+participant ca01 as "ca01\n(offline root CA)"
+participant share as "\\\\AD01\\PKITransfer"
+participant ca02 as "ca02\n(enterprise sub CA)"
+participant AD as "Active Directory"
+
+== ca01 setup ==
+Admin -> ca01 : run phase4-ca01.ps1
+ca01 -> ca01 : rename CA01, set IP 10.0.1.20
+ca01 -> ca01 : Install-AdcsCertificationAuthority\nStandaloneRootCa, 4096-bit, 10yr
+ca01 -> ca01 : publish CRL (1yr validity)
+ca01 -> share : copy ADLAB-ROOT-CA.crt + .crl
+
+== ca02 domain join ==
+Admin -> ca02 : run phase4-ca02.ps1
+ca02 -> ca02 : rename CA02, set IP 10.0.1.21
+ca02 -> AD : Add-Computer -DomainName ad.lab
+ca02 -> ca02 : reboot
+
+== ca02 PKI setup ==
+Admin -> ca02 : run phase4-ca02-part2.ps1 as ADLAB\Administrator
+ca02 -> share : fetch ADLAB-ROOT-CA.crt + .crl
+ca02 -> AD : certutil -dspublish RootCA
+ca02 -> ca02 : Install-AdcsCertificationAuthority\nEnterpriseSubordinateCa
+ca02 -> share : copy ca02.req (CSR)
+note right: ErrorId 398 is expected\nCSR generated successfully
+
+== signing ceremony ==
+Admin -> ca01 : run phase4-ca01-sign.ps1
+ca01 -> share : fetch ca02.req
+ca01 -> ca01 : certreq -submit (RequestId: 2)
+ca01 -> ca01 : certutil -resubmit 2
+ca01 -> ca01 : certreq -retrieve 2 ca02-signed.crt
+ca01 -> share : copy ca02-signed.crt
+
+== ca02 completion ==
+Admin -> ca02 : run phase4-ca02-complete.ps1
+ca02 -> share : fetch ca02-signed.crt
+ca02 -> ca02 : certutil -installcert
+ca02 -> ca02 : Start-Service certsvc
+ca02 -> AD : publish templates (12)
+
+== GPO and autoenroll ==
+Admin -> AD : New-GPO PKI-Autoenrollment (on ad01)
+AD -> AD : Set AEPolicy=7 (machine + user)
+AD -> AD : New-GPLink to DC=ad,DC=lab
+AD -> ca02 : fix template ACLs\nAuthenticated Users + Enroll + Autoenroll
+ca02 -> AD : certutil -pulse
+AD -> ca02 : issue 4 machine certs to ad01
+note right: Phase 4 complete
+@enduml

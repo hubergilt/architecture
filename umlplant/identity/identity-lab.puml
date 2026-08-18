@@ -1,0 +1,161 @@
+@startnwdiag
+
+skin rose
+
+<style>
+nwdiagDiagram {
+  network {
+    BackGroundColor #3A3A3A
+    LineColor #888888
+    LineThickness 2.0
+    FontSize 11
+    FontColor #brown
+    FontStyle bold
+  }
+  server {
+    LineThickness 1.0
+    FontSize 11
+    FontColor #maroon
+  }
+  arrow {
+    ' Arrow line color and address label font
+    FontSize 11
+    FontColor #black
+    FontName Monospaced
+    LineColor #gray
+  }
+  group {
+    LineColor #CC4400
+    LineThickness 1.5
+    FontColor #indigo
+    FontSize 10
+    FontStyle bold
+    Margin 5
+    Padding 5
+  }
+  legend {
+    BackGroundColor #lavender
+    LineColor #maroon
+    FontColor #navy
+  }
+}
+</style>
+
+title Libvirt Lab for Identity & Directory Services
+skinparam titleFontSize 20
+skinparam titleFontColor #maroon
+
+nwdiag {
+
+  ' ── WAN — point-to-point /30, peer link ──────────────────
+  wifi [shape = cloud, description = "Internet\nwlp2s0\n192.168.18.12"]
+  wifi -- fw01
+
+  network wan {
+    address = "10.0.0.0/30"
+    color   = "#F5F5F5"
+    width   = full
+
+    hypervisor [address = "10.0.0.1", description = "hypervisor\nKVM · libvirt\nvirbr-wan", shape = node]
+    fw01       [address = "10.0.0.2", description = "fw01\npfSense / OPNsense\nWAN leg"]
+  }
+
+  ' ── DMZ — 10.0.2.0/24 ────────────────────────────────────
+  group {
+    color       = "#FFD0A8"
+    description = "DMZ tier"
+    vpn01
+    web01
+    waf01
+  }
+
+  network dmz {
+    address = "10.0.2.0/24"
+    color   = "#E65100"
+    width   = full
+
+    fw01  [address = "10.0.2.1",  description = "fw01\nDMZ gateway"]
+    vpn01 [address = "10.0.2.10", description = "vpn01\nRRAS / IKEv2\nWin 2025 Core"]
+    web01 [address = "10.0.2.11", description = "web01\nIIS\nWin 2025 Core"]
+    waf01 [address = "10.0.2.12", description = "waf01\nReverse proxy\nWin 2025 Core"]
+  }
+
+  ' ── LAN — 10.0.1.0/24 ────────────────────────────────────
+  group {
+    color       = "#D1C4E9"
+    description = "Identity tier"
+    ad01
+    ad02
+  }
+
+  group {
+    color       = "#B2DFDB"
+    description = "PKI tier"
+    ca01
+    ca02
+  }
+
+  group {
+    color       = "#BBDEFB"
+    description = "Application & services tier"
+    dhcp01
+    fs01
+    app01
+    jump01
+  }
+
+  network lan {
+    address = "10.0.1.0/24"
+    color   = "#1565C0"
+    width   = full
+
+    fw01   [address = "10.0.1.1",   description = "fw01\nLAN gateway"]
+
+    ' dual-homed DMZ VMs — second leg on LAN for AD auth
+    vpn01  [address = "10.0.1.60"]
+    web01  [address = "10.0.1.61"]
+    waf01  [address = "10.0.1.62"]
+
+    ' identity tier
+    ad01   [address = "10.0.1.10",  description = "ad01 (win19)\nPrimary DC · DNS1\nWin Server 2019"]
+    ad02   [address = "10.0.1.11",  description = "ad02 (win22)\nReplica DC\nWin Server 2022"]
+
+    ' PKI tier
+    ca01   [address = "10.0.1.20",  description = "ca01\nOffline root CA\nNIC unconfigured\nWin Server 2022"]
+    ca02   [address = "10.0.1.21",  description = "ca02\nIssuing CA · ADCS\nWin Server 2022"]
+
+    ' services tier
+    dhcp01 [address = "10.0.1.30",  description = "dhcp01 (win25)\nDHCP scope .50-200\nWin Server 2025"]
+    fs01   [address = "10.0.1.31",  description = "fs01 (win25)\nFile server · DNS2\nWin Server 2025"]
+    app01  [address = "10.0.1.40",  description = "app01 (win25)\nApp server · .NET\nWin Server 2025"]
+    jump01 [address = "10.0.1.50",  description = "jump01 (win25)\nBastion · RDP GW\nWin Server 2025"]
+  }
+
+  ' ── MGMT — 10.0.3.0/24 · isolated ───────────────────────
+  ' jump01 spans lan + mgmt — nwdiag jump-line, NOT a second group
+
+  network mgmt {
+    address = "10.0.3.0/24"
+    color   = "#2E7D32"
+    width   = full
+
+    hypervisor [address = "10.0.3.254", description = "hypervisor\nKVM · libvirt\nvirbr-mgmt", shape = node]
+    fw01       [address = "10.0.3.1",   description = "fw01\nmgmt console"]
+    jump01     [address = "10.0.3.10",  description = "jump01\nmgmt leg"]
+  }
+
+}
+
+legend
+  10.0.0.0/30 : WAN  — fw01 WAN leg, hypervisor NAT via wlp2s0
+  10.0.1.0/24 : LAN  — all domain members, fw01 gateway 10.0.1.1
+  10.0.2.0/24 : DMZ  — public-facing VMs, fw01 gateway 10.0.2.1
+  10.0.3.0/24 : MGMT — isolated, no NAT, hypervisor + fw01 + jump01 only
+  DHCP scope  : 10.0.1.50-200 served by dhcp01 (not libvirt)
+  ca01        : IP assigned but NIC left unconfigured inside Windows
+  jump01      : ONE group (services) — spans lan+mgmt via jump-line
+  fw01        : no group — spans wan+dmz+lan+mgmt via jump-lines
+  Domain      : ad.lab
+end legend
+
+@endnwdiag

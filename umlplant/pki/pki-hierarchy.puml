@@ -1,0 +1,28 @@
+@startuml
+skin rose
+title ad.lab PKI Hierarchy
+
+package "Offline (air-gapped)" {
+  component [ca01\nADLAB-ROOT-CA\n4096-bit RSA\n10yr validity] as RootCA
+}
+
+package "Online (ad.lab domain)" {
+  component [ca02\nADLAB-ISSUING-CA\n2048-bit RSA\n5yr validity] as IssuingCA
+  component [ad01\nPrimary DC\nDNS1] as AD1
+  component [ad02\nReplica DC] as AD2
+  component [Domain Members\nad01 ad02 ca02\nfuture VMs] as Members
+}
+
+database "AD DS" {
+  component [NTAuth Store\nRoot cert published] as NTAuth
+  component [Certificate Templates\n12 templates published] as Templates
+  component [PKI-Autoenrollment GPO\nAEPolicy=7] as GPO
+}
+
+RootCA -down-> IssuingCA : signs subordinate cert\n(offline ceremony)
+IssuingCA -right-> Members : issues machine certs\nautoenrollment
+AD1 -down-> Templates : publishes templates
+AD1 -down-> GPO : links to DC=ad,DC=lab
+IssuingCA -down-> NTAuth : root cert published
+GPO -right-> Members : triggers autoenroll
+@enduml

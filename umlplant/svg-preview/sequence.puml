@@ -1,0 +1,118 @@
+@startuml
+'!theme plain
+skin rose
+title SVG Viewer - Application Flow
+
+actor User
+participant "CLI (cli.js)" as CLI
+participant "Electron Main (viewer.js)" as Main
+participant "Electron Renderer (index.html)" as Renderer
+participant "File System" as FS
+participant "Dialog" as Dialog
+
+== Application Launch ==
+User -> CLI: npm start / electron viewer.js [files]
+activate CLI
+
+CLI -> Main: spawn electron with args
+deactivate CLI
+activate Main
+
+Main -> Main: app.whenReady()
+Main -> Main: loadRecent()
+Main -> Main: parse initialFiles from args
+Main -> Main: createWindow(initialFiles)
+
+== Window Creation ==
+Main -> Main: new BrowserWindow()
+Main -> Renderer: loadFile(index.html)
+activate Renderer
+
+Main -> Renderer: did-finish-load
+Main -> Main: buildMenu()
+Main -> Main: validFiles? (filter existing .svg files)
+
+alt Has initial files
+    loop For each valid file
+        Main -> Main: addRecent(filePath)
+        Main -> FS: writeFileSync(recent.json)
+    end
+    Main -> Renderer: send('open-files', validFiles)
+end
+
+Main -> Renderer: send('recent-files', recentFiles)
+
+== File Opening ==
+User -> Main: File → Open (Cmd+O)
+activate Main
+Main -> Dialog: showOpenDialog()
+Dialog --> Main: filePaths[]
+Main -> Main: openFilePaths(filePaths)
+
+loop For each file
+    Main -> Main: addRecent(filePath)
+    Main -> FS: writeFileSync(recent.json)
+end
+
+Main -> Main: buildMenu() (update recent files)
+Main -> Renderer: send('open-files', filePaths)
+Main -> Renderer: send('recent-files', recentFiles)
+deactivate Main
+
+User -> Renderer: Click on Recent File
+Renderer -> Main: ipc: add-recent(filePath)
+Main -> Main: addRecent(filePath)
+Main -> Main: buildMenu()
+Main -> FS: writeFileSync(recent.json)
+
+== Zoom Operations ==
+User -> Main: View → Zoom In/Out/Fit
+Main -> Renderer: send('zoom-in'/'zoom-out'/'zoom-fit')
+activate Renderer
+Renderer -> Renderer: Update SVG scaling
+deactivate Renderer
+
+== Sidebar & Checkerboard ==
+User -> Main: View → Toggle Sidebar
+Main -> Renderer: send('toggle-sidebar')
+activate Renderer
+Renderer -> Renderer: Toggle sidebar visibility
+deactivate Renderer
+
+User -> Main: View → Toggle Checkerboard
+Main -> Renderer: send('toggle-checker')
+activate Renderer
+Renderer -> Renderer: Toggle transparency checkerboard
+deactivate Renderer
+
+== Navigation ==
+User -> Main: Navigate → Previous/Next File
+Main -> Renderer: send('prev-file'/'next-file')
+activate Renderer
+Renderer -> Renderer: Switch to previous/next SVG
+deactivate Renderer
+
+== PNG Export ==
+User -> Main: File → Export as PNG (Cmd+E)
+Main -> Renderer: send('export-png')
+activate Renderer
+
+Renderer -> Renderer: Capture SVG as PNG dataURL
+Renderer -> Main: ipc: save-png(dataUrl, suggestedName)
+Main -> Dialog: showSaveDialog()
+Dialog --> Main: filePath
+
+alt User confirmed
+    Main -> FS: writeFileSync(filePath, base64 buffer)
+    Main -> Main: shell.showItemInFolder(filePath)
+end
+
+deactivate Renderer
+
+== Application Shutdown ==
+User -> Main: Quit
+Main -> Main: app.quit()
+Main -> FS: recent.json (already saved)
+deactivate Main
+
+@enduml

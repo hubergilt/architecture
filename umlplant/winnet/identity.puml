@@ -1,0 +1,70 @@
+@startuml
+skin rose
+'!theme sunlust
+
+left to right direction
+
+title Identity & Directory Services
+
+' ── Client Layer ──────────────────────────────────────────
+package "Client Layer" {
+  actor "User Workstation\n(Proves the human user is who they claim)" as u1
+}
+
+' ── Web Tier ──────────────────────────────────────────────
+package "Web Tier" {
+  node "Web Server — IIS\n(Proves the server is a trusted domain member\nand validates user tickets)" as web1
+}
+
+' ── Application Tier ──────────────────────────────────────
+package "Application Tier" {
+  node "App Server — .NET\n(Queries user/group attributes for\nfine-grained authorization)" as app1
+}
+
+' ── Edge / DMZ (for VPN) ──────────────────────────────────
+package "Edge / DMZ" {
+  node "VPN Gateway\n(Terminates VPN tunnels)" as vpn
+}
+
+' ── Identity Tier ─────────────────────────────────────────
+package "Identity Tier\n(Who are you and are you allowed in?)" {
+  node "Domain Controllers\nAD1 primary · AD2 secondary" as dc_vip
+  node "AD Certificate Server\n(Enterprise CA)\n(Issues machine & user certificates)" as ca
+}
+
+' ── Directory Services Tier ───────────────────────────────
+package "Directory Services Tier\n(Where is everything and what address do you get?)" {
+  node "DNS Servers\nDNS1 primary · DNS2 secondary" as dns_vip
+  node "DHCP Server" as dhcp
+}
+
+' ── Connections ───────────────────────────────────────────
+' DNS resolution
+u1   --> dns_vip : "DNS lookup"
+web1 --> dns_vip : "DNS lookup"
+app1 --> dns_vip : "DNS lookup"
+
+' Authentication
+u1      ..> dc_vip  : "Kerberos"
+web1    ..> dc_vip  : "Kerberos"
+app1    ..> dc_vip  : "LDAP"
+vpn     ..> dc_vip  : "Kerberos (VPN users)"
+
+' Certificate Services
+u1      ..> ca : "Certificate Enrollment\n(SCEP / Web Enrollment / Autoenroll)"
+web1    ..> ca : "Certificate Enrollment"
+app1    ..> ca : "Certificate Enrollment"
+vpn     ..> ca : "Certificate Enrollment"
+dc_vip  --> ca : "Publishes certificate templates"
+
+' DC feeds directory services
+dc_vip --> dns_vip : "zone data"
+dc_vip --> dhcp    : "authorizes"
+
+' Hidden links to improve layout and reduce crossings
+u1 -[hidden]right- web1
+web1 -[hidden]right- app1
+app1 -[hidden]right- vpn
+vpn -[hidden]right- dc_vip
+
+@enduml

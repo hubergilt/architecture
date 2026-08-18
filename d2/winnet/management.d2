@@ -1,0 +1,138 @@
+direction: down
+
+title: Management & Operations
+
+vars: {
+  d2-config: {
+    theme-id: 0
+  }
+}
+
+# ── Patch & Config ───────────────────────────────────────────
+Patch_Config: {
+  label: "Patch & Config\n(SCCM / Endpoint Manager | Enforces compliance)"
+  style: {
+    fill: "#dddddd"
+    stroke: "#333333"
+  }
+
+  sccm: {
+    label: "SCCM Endpoint Manager"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+}
+
+# ── Managed Infrastructure ───────────────────────────────────
+Managed_Infrastructure: {
+  label: "Managed Infrastructure"
+  style: {
+    fill: "#dddddd"
+    stroke: "#333333"
+  }
+
+  internal_clients: {
+    label: "Internal Clients\n(Domain-joined workstations)"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+  external_clients: {
+    label: "External Clients\n(Remote / VPN users)"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+  web: {
+    label: "Web Tier\n(IIS servers)"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+  app: {
+    label: "Application Tier\n(.NET servers)"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+  data: {
+    label: "Data Tier\n(SQL · File server)"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+  identity: {
+    label: "Identity Tier\n(Domain controllers)"
+    style: {
+      fill: "#d5c5ed"
+      stroke: "#6633aa"
+    }
+  }
+}
+
+# ── Monitoring & Audit ───────────────────────────────────────
+Monitoring_Audit: {
+  label: "Monitoring & Audit\n(Passive observer | Logs & alerts)"
+  style: {
+    fill: "#e0f0e0"
+    stroke: "#336633"
+  }
+
+  siem: {
+    label: "SIEM"
+    style: {
+      fill: "#c0e0c0"
+      stroke: "#336633"
+    }
+  }
+}
+
+# ── Backup & Recovery ────────────────────────────────────────
+Backup_Recovery: {
+  label: "Backup & Recovery\n(Last line of defence)"
+  style: {
+    fill: "#ffe8cc"
+    stroke: "#996633"
+  }
+
+  backup: {
+    label: "Backup Server\n(Primary · Offsite)"
+    style: {
+      fill: "#ffd5a0"
+      stroke: "#996633"
+    }
+  }
+}
+
+# ── Patching & Config ────────────────────────────────────────
+Patch_Config.sccm -> Managed_Infrastructure.internal_clients: "patch / config"
+Patch_Config.sccm -> Managed_Infrastructure.web: "patch / config"
+Patch_Config.sccm -> Managed_Infrastructure.app: "patch / config"
+Patch_Config.sccm -> Managed_Infrastructure.data: "patch / config"
+Patch_Config.sccm -> Managed_Infrastructure.identity: "patch / config"
+
+Patch_Config.sccm -> Managed_Infrastructure.external_clients: "patch / config\n(via VPN or MDM)" {
+  style.stroke-dash: 4
+  style.stroke: "#888888"
+}
+
+# ── Logging to SIEM ──────────────────────────────────────────
+Managed_Infrastructure.internal_clients -> Monitoring_Audit.siem: "logs & events"
+Managed_Infrastructure.web -> Monitoring_Audit.siem: "logs & events"
+Managed_Infrastructure.app -> Monitoring_Audit.siem: "logs & events"
+Managed_Infrastructure.data -> Monitoring_Audit.siem: "logs & events"
+Managed_Infrastructure.identity -> Monitoring_Audit.siem: "logs & events"
+Managed_Infrastructure.external_clients -> Monitoring_Audit.siem: "logs & events\n(via VPN)"
+
+# ── Backup ───────────────────────────────────────────────────
+Managed_Infrastructure.web -> Backup_Recovery.backup: "backup"
+Managed_Infrastructure.app -> Backup_Recovery.backup: "backup"
+Managed_Infrastructure.data -> Backup_Recovery.backup: "backup"
+Managed_Infrastructure.identity -> Backup_Recovery.backup: "backup"

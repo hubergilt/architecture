@@ -1,0 +1,61 @@
+@startuml
+skin rose
+'!theme sunlust
+
+title Management & Operations
+
+' ── Patch & Config ────────────────────────────────────────
+package "Patch & Config\n(SCCM / Endpoint Manager | Enforces compliance)" {
+  node "SCCM Endpoint Manager" as sccm
+}
+
+' ── Managed Infrastructure ────────────────────────────────
+package "Managed Infrastructure" {
+  node "Internal Clients\n(Domain-joined workstations)" as internal_clients
+  node "External Clients\n(Remote / VPN users)" as external_clients
+  node "Web Tier\n(IIS servers)" as web
+  node "Application Tier\n(.NET servers)" as app
+  node "Data Tier\n(SQL · File server)" as data
+  node "Identity Tier\n(Domain controllers)" as identity
+}
+
+' ── Monitoring & Audit ────────────────────────────────────
+package "Monitoring & Audit\n(Passive observer | Logs & alerts)" {
+  node "SIEM" as siem
+}
+
+' ── Backup & Recovery ─────────────────────────────────────
+package "Backup & Recovery\n(Last line of defence)" {
+  node "Backup Server\n(Primary · Offsite)" as backup
+}
+
+' ── Connections ───────────────────────────────────────────
+' Patching & Config
+sccm --> internal_clients : "patch / config"
+sccm --> web              : "patch / config"
+sccm --> app              : "patch / config"
+sccm --> data             : "patch / config"
+sccm --> identity         : "patch / config"
+
+' Note: External clients are typically managed via VPN or MDM, not directly by SCCM
+sccm ..> external_clients : "patch / config\n(via VPN or MDM)"
+
+' Logging to SIEM
+internal_clients --> siem : "logs & events"
+web              --> siem : "logs & events"
+app              --> siem : "logs & events"
+data             --> siem : "logs & events"
+identity         --> siem : "logs & events"
+external_clients --> siem : "logs & events\n(via VPN)"
+
+' Backup (only managed infrastructure)
+web      --> backup : "backup"
+app      --> backup : "backup"
+data     --> backup : "backup"
+identity --> backup : "backup"
+
+' Hidden links for better layout
+internal_clients -[hidden]right- external_clients
+external_clients -[hidden]right- web
+
+@enduml

@@ -1,0 +1,91 @@
+---
+title: ad.lab — Firewall VM Architecture
+---
+
+flowchart TB
+
+    %% ==================== WAN ====================
+    subgraph WAN["WAN / Internet"]
+        Internet["Internet\nwlp2s0\n192.168.18.12"]
+    end
+
+    %% ==================== DMZ ====================
+    subgraph DMZ["DMZ Tier — 192.168.124.0/24"]
+        fw01_dmz["fw01\npfSense / OPNsense\nFirewall · Router · NAT"]
+        vpn01["vpn01\nRRAS / IKEv2\nWin 2025 Core\n192.168.124.10"]
+        web01["web01\nIIS\nWin 2025 Core\n192.168.124.11"]
+        waf01["waf01\nReverse proxy\nWin 2025 Core\n192.168.124.12"]
+    end
+
+    %% ==================== LAN ====================
+    subgraph LAN["LAN Tier — 192.168.123.0/24"]
+        
+        fw01_lan["fw01\nLAN Gateway\n192.168.123.1"]
+
+        subgraph Identity["Identity Tier"]
+            ad01["ad01 (win19)\nPrimary DC · DNS1\nWin Server 2019\n192.168.123.34"]
+            ad02["ad02 (win22)\nReplica DC\nWin Server 2022\n192.168.123.35"]
+        end
+
+        subgraph PKI["PKI Tier"]
+            ca01["ca01\nOffline root CA\nNIC unconfigured\nWin Server 2022\n192.168.123.38"]
+            ca02["ca02\nIssuing CA\nWin Server 2022\n192.168.123.39"]
+        end
+
+        subgraph Services["Application & Services Tier"]
+            dhcp01["dhcp01 (win25)\nDHCP scope .50-200\nWin Server 2025\n192.168.123.36"]
+            fs01["fs01 (win25)\nFile server · DNS2\nWin Server 2025\n192.168.123.37"]
+            app01["app01 (win25)\nApp server · .NET\nWin Server 2025\n192.168.123.40"]
+            jump01_lan["jump01 (win25)\nBastion · RDP GW\nWin Server 2025\n192.168.123.41"]
+        end
+    end
+
+    %% ==================== MGMT ====================
+    subgraph MGMT["Management Tier — 192.168.125.0/24 (Isolated)"]
+        hypervisor["hypervisor\nKVM · libvirt\n192.168.125.1"]
+        fw01_mgmt["fw01\nmgmt console\n192.168.125.2"]
+        jump01_mgmt["jump01\nmgmt leg\n192.168.125.10"]
+    end
+
+    %% ==================== CONNECTIONS ====================
+
+    %% WAN to Firewall
+    Internet -->|"WAN"| fw01_dmz
+
+    %% DMZ Internal
+    fw01_dmz --> vpn01
+    fw01_dmz --> web01
+    fw01_dmz --> waf01
+
+    %% LAN Internal
+    fw01_lan --> ad01
+    fw01_lan --> ad02
+    fw01_lan --> ca01
+    fw01_lan --> ca02
+    fw01_lan --> dhcp01
+    fw01_lan --> fs01
+    fw01_lan --> app01
+    fw01_lan --> jump01_lan
+
+    %% Spanning connections (dashed)
+    fw01_dmz -.->|"spans"| fw01_lan
+    fw01_lan -.->|"spans"| fw01_mgmt
+    jump01_lan -.->|"spans"| jump01_mgmt
+
+    %% Legend / Notes
+    classDef fw fill:#fff4b3,stroke:#666600,color:#333
+    classDef dmz fill:#FFF3E0,stroke:#FF9800,color:#333
+    classDef lan fill:#E8EAF6,stroke:#3F51B5,color:#333
+    classDef identity fill:#EDE7FF,stroke:#673AB7,color:#333
+    classDef pki fill:#E1F5EE,stroke:#009688,color:#333
+    classDef services fill:#E3F0FF,stroke:#2196F3,color:#333
+    classDef mgmt fill:#EEEEEE,stroke:#666666,color:#333
+    classDef note fill:#fafafa,stroke:#999,color:#333
+
+    class fw01_dmz,fw01_lan,fw01_mgmt fw
+    class DMZ dmz
+    class LAN lan
+    class Identity identity
+    class PKI pki
+    class Services services
+    class MGMT mgmt

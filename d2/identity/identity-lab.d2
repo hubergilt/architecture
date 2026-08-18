@@ -1,0 +1,149 @@
+direction: right
+
+vars: {
+  d2-config: {
+    theme-id: 0
+  }
+}
+
+# ── WAN ─────────────────────────────────────────────────────
+WAN: {
+  label: "WAN / Internet"
+  style: {
+    fill: "#eeeeee"
+    stroke: "#333333"
+  }
+
+  Internet: {
+    shape: cloud
+    label: "Internet\nwlp2s0\n192.168.18.12"
+  }
+}
+
+# ── DMZ Tier ────────────────────────────────────────────────
+DMZ_Tier: {
+  label: "DMZ Tier — 192.168.124.0/24"
+  style: {
+    fill: "#FFF3E0"
+    stroke: "#FF9800"
+  }
+
+  fw01_dmz: {
+    label: "fw01\npfSense / OPNsense\nFirewall · Router · NAT"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+
+  vpn01: { label: "vpn01\nRRAS / IKEv2\nWin 2025 Core\n192.168.124.10" }
+  web01: { label: "web01\nIIS\nWin 2025 Core\n192.168.124.11" }
+  waf01: { label: "waf01\nReverse proxy\nWin 2025 Core\n192.168.124.12" }
+}
+
+# ── LAN Tier ────────────────────────────────────────────────
+LAN_Tier: {
+  label: "LAN Tier — 192.168.123.0/24"
+  style: {
+    fill: "#E8EAF6"
+    stroke: "#3F51B5"
+  }
+
+  fw01_lan: {
+    label: "fw01\nLAN Gateway\n192.168.123.1"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+
+  # Identity Tier (Purple)
+  Identity: {
+    label: "Identity Tier"
+    style: {
+      fill: "#e8dff5"
+      stroke: "#6633aa"
+    }
+
+    ad01: { label: "ad01 (win19)\nPrimary DC · DNS1\nWin Server 2019\n192.168.123.34" }
+    ad02: { label: "ad02 (win22)\nReplica DC\nWin Server 2022\n192.168.123.35" }
+  }
+
+  # PKI Tier (Green)
+  PKI: {
+    label: "PKI Tier"
+    style: {
+      fill: "#E1F5EE"
+      stroke: "#009688"
+    }
+
+    ca01: { label: "ca01\nOffline root CA\nNIC unconfigured\nWin Server 2022\n192.168.123.38" }
+    ca02: { label: "ca02\nIssuing CA\nWin Server 2022\n192.168.123.39" }
+  }
+
+  # Services Tier (Blue)
+  Services: {
+    label: "Application & Services Tier"
+    style: {
+      fill: "#E3F0FF"
+      stroke: "#2196F3"
+    }
+
+    dhcp01: { label: "dhcp01 (win25)\nDHCP scope .50-200\nWin Server 2025\n192.168.123.36" }
+    fs01:   { label: "fs01 (win25)\nFile server · DNS2\nWin Server 2025\n192.168.123.37" }
+    app01:  { label: "app01 (win25)\nApp server · .NET\nWin Server 2025\n192.168.123.40" }
+    jump01_lan: { label: "jump01 (win25)\nBastion · RDP GW\nWin Server 2025\n192.168.123.41" }
+  }
+}
+
+# ── MGMT Tier ───────────────────────────────────────────────
+MGMT_Tier: {
+  label: "Management Tier — 192.168.125.0/24 (Isolated)"
+  style: {
+    fill: "#EEEEEE"
+    stroke: "#666666"
+  }
+
+  hypervisor: { label: "hypervisor\nKVM · libvirt\n192.168.125.1" }
+  fw01_mgmt:  { label: "fw01\nmgmt console\n192.168.125.2" }
+  jump01_mgmt:{ label: "jump01\nmgmt leg\n192.168.125.10" }
+}
+
+# ── Connections ─────────────────────────────────────────────
+
+# WAN to Firewall
+WAN.Internet -> DMZ_Tier.fw01_dmz: "WAN"
+
+# DMZ Internal
+DMZ_Tier.fw01_dmz -> DMZ_Tier.vpn01
+DMZ_Tier.fw01_dmz -> DMZ_Tier.web01
+DMZ_Tier.fw01_dmz -> DMZ_Tier.waf01
+
+# LAN Internal
+LAN_Tier.fw01_lan -> LAN_Tier.Identity.ad01
+LAN_Tier.fw01_lan -> LAN_Tier.Identity.ad02
+LAN_Tier.fw01_lan -> LAN_Tier.PKI.ca01
+LAN_Tier.fw01_lan -> LAN_Tier.PKI.ca02
+LAN_Tier.fw01_lan -> LAN_Tier.Services.dhcp01
+LAN_Tier.fw01_lan -> LAN_Tier.Services.fs01
+LAN_Tier.fw01_lan -> LAN_Tier.Services.app01
+LAN_Tier.fw01_lan -> LAN_Tier.Services.jump01_lan
+
+# Firewall Spanning (dashed)
+DMZ_Tier.fw01_dmz -> LAN_Tier.fw01_lan   { style: { stroke-dash: 5 } }
+LAN_Tier.fw01_lan  -> MGMT_Tier.fw01_mgmt { style: { stroke-dash: 5 } }
+
+# Jump01 Spanning
+LAN_Tier.Services.jump01_lan -> MGMT_Tier.jump01_mgmt { style: { stroke-dash: 5 } }
+
+# Legend
+Legend: {
+  label: "Legend"
+  shape: rectangle
+  style: {
+    fill: "#fafafa"
+    stroke: "#999999"
+  }
+
+  note: "**fw01** spans DMZ + LAN + MGMT\n**jump01** spans LAN + MGMT\n**ca01** is air-gapped (IP unconfigured)"
+}

@@ -1,0 +1,162 @@
+direction: down
+
+title: Backend Architecture
+
+vars: {
+  d2-config: {
+    theme-id: 0
+  }
+}
+
+# ── Web Tier ────────────────────────────────────────────────
+Web_Tier: {
+  label: "Web Tier\n(Entry point | Receives all incoming HTTP traffic)"
+  style: {
+    fill: "#dddddd"
+    stroke: "#333333"
+  }
+
+  web1: {
+    label: "Web 1 — IIS\n(App server instance A)"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+  web2: {
+    label: "Web 2 — IIS\n(App server instance B)"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+}
+
+# ── Gateway Tier ─────────────────────────────────────────────
+Gateway_Tier: {
+  label: "Gateway Tier\n(Traffic controller | Single choke point)"
+  style: {
+    fill: "#dddddd"
+    stroke: "#333333"
+  }
+
+  api_gw: {
+    label: "API Gateway\n(Routing, auth, rate-limiting)"
+    style: {
+      fill: "#ffe0e0"
+      stroke: "#cc0000"
+      stroke-dash: 3
+    }
+  }
+
+  note: {
+    label: "Authentication Flow:\n• Internal users → Kerberos ticket delegation\n• External users → Token-based (after VPN)\n• API Gateway validates & forwards identity"
+    shape: text
+    style: {
+      font-size: 13
+      italic: true
+    }
+  }
+}
+
+# ── Application Tier ─────────────────────────────────────────
+Application_Tier: {
+  label: "Application Tier\n(Internal | Business logic)"
+  style: {
+    fill: "#dddddd"
+    stroke: "#333333"
+  }
+
+  app1: {
+    label: "App 1 — .NET\n(App server instance A)"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+  app2: {
+    label: "App 2 — .NET\n(App server instance B)"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+}
+
+# ── Data Tier ────────────────────────────────────────────────
+Data_Tier: {
+  label: "Data Tier\n(Persistent storage | Relational DB + File storage)"
+  style: {
+    fill: "#dddddd"
+    stroke: "#333333"
+  }
+
+  sql_primary: {
+    label: "SQL Primary\n(Read / write)"
+    shape: cylinder
+    style: {
+      fill: "#dce8ff"
+      stroke: "#336699"
+    }
+  }
+  sql_secondary: {
+    label: "SQL Secondary\n(Replica — standby)"
+    shape: cylinder
+    style: {
+      fill: "#dce8ff"
+      stroke: "#336699"
+    }
+  }
+  fs: {
+    label: "File Server\n(Active share)"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+  fs_standby: {
+    label: "File Server\n(Standby)"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+}
+
+# ── Main Data Flow ───────────────────────────────────────────
+Web_Tier.web1 -> Gateway_Tier.api_gw: "HTTPS"
+Web_Tier.web2 -> Gateway_Tier.api_gw: "HTTPS"
+Gateway_Tier.api_gw -> Application_Tier.app1: "REST"
+Gateway_Tier.api_gw -> Application_Tier.app2: "REST"
+Application_Tier.app1 -> Data_Tier.sql_primary: "SQL"
+Application_Tier.app2 -> Data_Tier.sql_primary: "SQL"
+Application_Tier.app1 -> Data_Tier.fs: "SMB"
+Application_Tier.app2 -> Data_Tier.fs: "SMB"
+
+# ── Authentication Flow (dashed lines) ──────────────────────
+Web_Tier.web1 -> Gateway_Tier.api_gw: "Auth token / Kerberos ticket" {
+  style.stroke-dash: 4
+  style.stroke: "#888888"
+}
+Web_Tier.web2 -> Gateway_Tier.api_gw: "Auth token / Kerberos ticket" {
+  style.stroke-dash: 4
+  style.stroke: "#888888"
+}
+Gateway_Tier.api_gw -> Application_Tier.app1: "Delegated auth (impersonation)" {
+  style.stroke-dash: 4
+  style.stroke: "#888888"
+}
+Gateway_Tier.api_gw -> Application_Tier.app2: "Delegated auth (impersonation)" {
+  style.stroke-dash: 4
+  style.stroke: "#888888"
+}
+
+# ── Replication / Sync (dashed lines) ───────────────────────
+Data_Tier.sql_primary -> Data_Tier.sql_secondary: "replication" {
+  style.stroke-dash: 4
+  style.stroke: "#888888"
+}
+Data_Tier.fs -> Data_Tier.fs_standby: "sync" {
+  style.stroke-dash: 4
+  style.stroke: "#888888"
+}

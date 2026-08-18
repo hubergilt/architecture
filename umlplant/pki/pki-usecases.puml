@@ -1,0 +1,41 @@
+@startuml
+skin rose
+title ad.lab PKI Use Cases
+
+left to right direction
+
+actor "Domain Admin" as DA
+actor "Domain Computer" as DC
+actor "Domain User" as DU
+actor "ca01 (Root CA)" as RootCA
+actor "ca02 (Issuing CA)" as IssuingCA
+
+rectangle "PKI System" {
+  usecase "Issue machine certificate" as UC1
+  usecase "Issue user certificate" as UC2
+  usecase "Issue DC authentication cert" as UC3
+  usecase "Issue web server cert" as UC4
+  usecase "Sign subordinate CA" as UC5
+  usecase "Publish CRL" as UC6
+  usecase "Configure autoenrollment GPO" as UC7
+  usecase "Manage certificate templates" as UC8
+  usecase "Revoke certificate" as UC9
+}
+
+DC --> UC1
+DU --> UC2
+DC --> UC3
+DA --> UC4
+DA --> UC5
+DA --> UC7
+DA --> UC8
+DA --> UC9
+
+UC1 .> IssuingCA : handled by
+UC2 .> IssuingCA : handled by
+UC3 .> IssuingCA : handled by
+UC4 .> IssuingCA : handled by
+UC5 .> RootCA : handled by
+UC6 .> IssuingCA : handled by
+UC6 .> RootCA : also handled by
+@enduml

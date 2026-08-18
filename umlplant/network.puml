@@ -1,0 +1,61 @@
+@startnwdiag
+
+!theme sunlust
+
+title Frontend Network Architecture
+
+nwdiag {
+
+  network client_layer {
+    address = "public  |  HTTPS / VPN entry point"
+    workstation   [address = "HTTPS browser traffic"]
+    vpn_user      [address = "Remote encrypted access"]
+  }
+
+  network edge_dmz {
+    address = "DMZ  |  Edge buffer zone"
+    vpn_user
+    vpn_gateway   [address = "Terminates VPN tunnels"]
+    firewall      [address = "Packet filtering  L3/L4",  shape = cloud]
+    load_balancer [address = "Distributes across backends"]
+  }
+
+  network backend_internal {
+    address = "Internal  |  App server tier"
+    load_balancer
+    waf   [address = "L7 inspection  OWASP threats",  shape = cloud]
+    web1  [address = "IIS  App server instance A",    shape = node]
+    web2  [address = "IIS  App server instance B",    shape = node]
+  }
+
+  group {
+    color = "#003388"
+    workstation
+    vpn_user
+  }
+
+  group {
+    color = "#334477"
+    vpn_gateway
+  }
+
+  group {
+    color = "#884400"
+    firewall
+    waf
+  }
+
+  group {
+    color = "#224488"
+    load_balancer
+  }
+
+  group {
+    color = "#1144AA"
+    web1
+    web2
+  }
+
+}
+
+@endnwdiag

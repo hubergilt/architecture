@@ -1,0 +1,232 @@
+direction: down
+
+title: High-Level System Architecture Overview
+
+vars: {
+  d2-config: {
+    theme-id: 0
+  }
+}
+
+# ── Client Layer ─────────────────────────────────────────────
+Client_Layer: {
+  label: "Client Layer"
+  style: {
+    fill: "#eeeeee"
+    stroke: "#333333"
+  }
+
+  internal_users: {
+    label: "Internal Users\n(Domain-joined workstations)"
+    shape: person
+  }
+  external_users: {
+    label: "External Users\n(Browser + VPN)"
+    shape: person
+  }
+}
+
+# ── Edge / DMZ ───────────────────────────────────────────────
+Edge_DMZ: {
+  label: "Edge / DMZ"
+  style: {
+    fill: "#dddddd"
+    stroke: "#333333"
+  }
+
+  edge: {
+    label: "Firewall + Load Balancer"
+    shape: cloud
+    style: {
+      fill: "#ffe0e0"
+      stroke: "#cc0000"
+      stroke-dash: 3
+    }
+  }
+  vpn: {
+    label: "VPN Gateway"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+}
+
+# ── Web Tier ─────────────────────────────────────────────────
+Web_Tier: {
+  label: "Web Tier"
+  style: {
+    fill: "#dddddd"
+    stroke: "#333333"
+  }
+
+  web: {
+    label: "Web Servers\n(IIS - Load Balanced)"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+}
+
+# ── Gateway Tier ─────────────────────────────────────────────
+Gateway_Tier: {
+  label: "Gateway Tier"
+  style: {
+    fill: "#dddddd"
+    stroke: "#333333"
+  }
+
+  gw: {
+    label: "API Gateway\n(Routing, Auth, Rate-limiting)"
+    style: {
+      fill: "#ffe0e0"
+      stroke: "#cc0000"
+      stroke-dash: 3
+    }
+  }
+}
+
+# ── Application Tier ─────────────────────────────────────────
+Application_Tier: {
+  label: "Application Tier"
+  style: {
+    fill: "#dddddd"
+    stroke: "#333333"
+  }
+
+  app: {
+    label: "App Servers\n(.NET)"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+}
+
+# ── Data Tier ────────────────────────────────────────────────
+Data_Tier: {
+  label: "Data Tier"
+  style: {
+    fill: "#dddddd"
+    stroke: "#333333"
+  }
+
+  sql: {
+    label: "SQL Database\n(Primary + Replica)"
+    shape: cylinder
+    style: {
+      fill: "#dce8ff"
+      stroke: "#336699"
+    }
+  }
+  fs: {
+    label: "File Server\n(Active + Standby)"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+}
+
+# ── Identity & Directory ─────────────────────────────────────
+Identity_Directory: {
+  label: "Identity & Directory"
+  style: {
+    fill: "#e8dff5"
+    stroke: "#6633aa"
+  }
+
+  dc: {
+    label: "Domain Controllers\n(AD)"
+    style: {
+      fill: "#d5c5ed"
+      stroke: "#6633aa"
+    }
+  }
+  dns: {
+    label: "DNS + DHCP"
+    style: {
+      fill: "#c0d8f5"
+      stroke: "#336699"
+    }
+  }
+}
+
+# ── Management Layer ─────────────────────────────────────────
+Management_Layer: {
+  label: "Management Layer"
+  style: {
+    fill: "#f0f0f0"
+    stroke: "#555555"
+  }
+
+  sccm: {
+    label: "SCCM\n(Patching & Config)"
+    style: {
+      fill: "#fff4b3"
+      stroke: "#666600"
+    }
+  }
+  siem: {
+    label: "SIEM\n(Monitoring & Logs)"
+    style: {
+      fill: "#c0e0c0"
+      stroke: "#336633"
+    }
+  }
+  backup: {
+    label: "Backup Server"
+    style: {
+      fill: "#ffd5a0"
+      stroke: "#996633"
+    }
+  }
+}
+
+# ── Main Flows ───────────────────────────────────────────────
+Client_Layer.internal_users -> Web_Tier.web: "Internal HTTPS / Kerberos"
+Client_Layer.external_users -> Edge_DMZ.edge: "HTTPS 443"
+Client_Layer.external_users -> Edge_DMZ.vpn: "VPN Tunnel"
+Edge_DMZ.vpn -> Edge_DMZ.edge: "Internal"
+Edge_DMZ.edge -> Web_Tier.web: "Load balanced HTTPS"
+Web_Tier.web -> Gateway_Tier.gw: "HTTPS"
+Gateway_Tier.gw -> Application_Tier.app: "REST"
+Application_Tier.app -> Data_Tier.sql: "SQL"
+Application_Tier.app -> Data_Tier.fs: "SMB"
+
+# ── Identity Flows (dashed) ──────────────────────────────────
+Client_Layer.internal_users -> Identity_Directory.dc: "Kerberos" {
+  style.stroke-dash: 4
+  style.stroke: "#888888"
+}
+Client_Layer.external_users -> Identity_Directory.dc: "Kerberos (after VPN)" {
+  style.stroke-dash: 4
+  style.stroke: "#888888"
+}
+Web_Tier.web -> Identity_Directory.dc: "Kerberos" {
+  style.stroke-dash: 4
+  style.stroke: "#888888"
+}
+Application_Tier.app -> Identity_Directory.dc: "LDAP" {
+  style.stroke-dash: 4
+  style.stroke: "#888888"
+}
+Identity_Directory.dc -> Identity_Directory.dns: "Zone data & auth"
+
+# ── Management Flows ─────────────────────────────────────────
+Management_Layer.sccm -> Client_Layer.internal_users: "Patch/Config"
+Management_Layer.sccm -> Web_Tier.web: "Patch/Config"
+Management_Layer.sccm -> Application_Tier.app: "Patch/Config"
+Management_Layer.sccm -> Data_Tier.sql: "Patch/Config"
+Management_Layer.sccm -> Identity_Directory.dc: "Patch/Config"
+
+Web_Tier.web -> Management_Layer.siem: "Logs"
+Application_Tier.app -> Management_Layer.siem: "Logs"
+Data_Tier.sql -> Management_Layer.siem: "Logs"
+Identity_Directory.dc -> Management_Layer.siem: "Logs"
+
+Web_Tier.web -> Management_Layer.backup: "Backup"
+Application_Tier.app -> Management_Layer.backup: "Backup"
+Data_Tier.sql -> Management_Layer.backup: "Backup"
+Identity_Directory.dc -> Management_Layer.backup: "Backup"

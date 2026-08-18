@@ -1,0 +1,123 @@
+%%{init: {
+  "theme": "base",
+  "themeVariables": {
+    "background": "#ffffff"
+  }
+}}%%
+flowchart TB
+
+%% =========================
+%% CLIENT LAYER
+%% =========================
+subgraph CLIENT["Client Layer"]
+    U1[User Workstation]
+    U2[VPN User]
+end
+
+%% =========================
+%% EDGE / DMZ
+%% =========================
+subgraph EDGE["Edge / DMZ"]
+    FW[Firewall]
+    WAF[WAF]
+    LB[Load Balancer]
+    WEB1[Web 1 IIS]
+    WEB2[Web 2 IIS]
+end
+
+%% =========================
+%% APPLICATION
+%% =========================
+subgraph APP["Application"]
+    APP1[App 1 .NET]
+    APP2[App 2 .NET]
+    API[API Gateway]
+end
+
+%% =========================
+%% DATA
+%% =========================
+subgraph DATA["Data"]
+    SQL1[(SQL Primary)]
+    SQL2[(SQL Secondary)]
+    FS[File Server]
+end
+
+%% =========================
+%% IDENTITY
+%% =========================
+subgraph ID["Identity"]
+    AD1[DC1]
+    AD2[DC2]
+    DNS[DNS]
+end
+
+%% =========================
+%% MANAGEMENT
+%% =========================
+subgraph MGMT["Management"]
+    SCCM[SCCM]
+    SIEM[SIEM]
+    BAK[Backup]
+end
+
+%% =========================
+%% TRAFFIC FLOWS
+%% =========================
+
+%% USER TRAFFIC (BLUE)
+U1 ==>|HTTPS| FW
+U2 ==>|VPN| FW
+FW ==>|443| WAF
+WAF ==>|HTTP/HTTPS| LB
+LB ==>|Traffic| WEB1
+LB ==>|Traffic| WEB2
+
+%% WEB -> APP (GREEN)
+WEB1 -->|API Calls| APP1
+WEB2 -->|API Calls| APP2
+WEB1 -->|REST| API
+WEB2 -->|REST| API
+
+%% APP -> DB (RED)
+APP1 ==> |SQL| SQL1
+APP2 ==> |SQL| SQL1
+API ==> |SQL| SQL1
+
+%% REPLICATION (PURPLE DASHED)
+SQL1 -.->|Replication| SQL2
+
+%% FILE ACCESS (ORANGE)
+APP1 -->|SMB| FS
+APP2 -->|SMB| FS
+
+%% AUTH (GRAY DASHED)
+APP1 -.->|LDAP/Kerberos| AD1
+APP2 -.->|LDAP| AD2
+WEB1 -.-> AD1
+WEB2 -.-> AD2
+
+%% MGMT (BLACK THICK)
+SCCM ==> U1
+SCCM ==> APP1
+SCCM ==> WEB1
+
+SIEM --> FW
+SIEM --> APP1
+SIEM --> SQL1
+
+BAK --> SQL1
+BAK --> FS
+BAK --> AD1
+
+%% =========================
+%% LINK STYLES
+%% =========================
+
+linkStyle 0,1,2,3,4,5 stroke:#1f77b4,stroke-width:2px
+linkStyle 6,7,8,9 stroke:#2ca02c,stroke-width:2px
+linkStyle 10,11,12 stroke:#d62728,stroke-width:3px
+linkStyle 13 stroke:#9467bd,stroke-dasharray: 5 5
+linkStyle 14,15 stroke:#ff7f0e
+linkStyle 16,17,18,19 stroke:#7f7f7f,stroke-dasharray: 2 2
+linkStyle 20,21,22 stroke:#000000,stroke-width:3px

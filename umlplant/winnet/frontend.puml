@@ -1,0 +1,45 @@
+@startuml
+skin rose
+'!theme sunlust
+
+top to bottom direction
+
+title Frontend Network Architecture
+
+' ── Client Layer ──────────────────────────────────────────
+package "Client Layer" {
+  actor "Internal Users\n(Domain-joined workstations)" as internal
+  actor "External Users\n(Browser + Remote)" as external
+}
+
+' ── Edge / DMZ ────────────────────────────────────────────
+package "Edge / DMZ\n(Public entry point)" {
+  node "VPN Gateway\n(Terminates VPN tunnels)" as vpn
+  cloud "Firewall\n(L3/L4 filtering)" as firewall
+  node "Load Balancer\n(Distributes traffic)" as lb
+}
+
+' ── Internal Network ──────────────────────────────────────
+package "Internal Network" {
+  cloud "WAF\n(L7 protection - OWASP)" as waf
+  node "Web 1 — IIS\n(App server instance A)" as web1
+  node "Web 2 — IIS\n(App server instance B)" as web2
+}
+
+' ── Connections ───────────────────────────────────────────
+' External path
+external --> firewall   : "HTTPS 443"
+external --> vpn        : "VPN Tunnel"
+vpn --> firewall        : "Internal handoff"
+
+' Internal path (bypass public edge)
+internal --> web1       : "Internal HTTPS / Kerberos"
+internal --> web2       : "Internal HTTPS / Kerberos"
+
+' Public traffic through edge
+firewall --> lb         : "allow 443"
+lb --> waf              : "load balanced"
+waf --> web1            : "filtered HTTP/S"
+waf --> web2            : "filtered HTTP/S"
+
+@enduml

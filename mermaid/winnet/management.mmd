@@ -1,0 +1,51 @@
+---
+title: Management & operations
+---
+flowchart TB
+
+  subgraph PATCH["Patch & config - SCCM Endpoint manager"]
+    SCCM["SCCM Endpoint manager SCCM (System Center Configuration Manager) is the enforcer of compliance across the entire infrastructure"]
+  end
+
+  subgraph INFRA["Managed infrastructure - This is not a new layer but a consolidated view of all the tiers defined in the previous diagrams: client, web, app, data, and identity"]
+    CLIENT["Client layer\nUser workstations"]
+    WEB["Web tier\nIIS servers"]
+    APP["Application tier\n.NET servers"]
+    DATA["Data tier\nSQL · File server"]
+    IDENTITY["Identity tier\nDomain controllers"]
+  end
+
+  subgraph MONITOR["Monitoring & audit"]
+    SIEM["SIEM\nLogs & alerts \nThe SIEM (Security Information and Event Management) is the passive observer of the entire infrastructure. Every tier ships its events, logs, and audit trails inward to the SIEM continuously"]
+  end
+
+  subgraph RECOVERY["Backup & recovery"]
+    BACKUP["Backup server\nPrimary · Offsite\n The backup server is the last line of defence against data loss, ransomware, and catastrophic failure. Four of the five tiers feed their critical state into it: web and app servers send configuration backups, the data tier sends database dumps and file backups, and the identity tier sends Active Directory system state"]
+  end
+
+  %% SCCM pushes to all tiers
+  SCCM -->|"patch / config"| INFRA
+
+  %% All tiers ship logs to SIEM
+  INFRA -->|"logs & events"| SIEM
+
+  %% Critical tiers backed up individually (client excluded)
+  WEB & APP & DATA & IDENTITY -->|"backup"| BACKUP
+
+  classDef patch    fill:#E1F5EE,stroke:#0F6E56,color:#085041
+  classDef monitor  fill:#FAEEDA,stroke:#854F0B,color:#633806
+  classDef recovery fill:#EEEDFE,stroke:#534AB7,color:#3C3489
+  classDef client   fill:#E1F5EE,stroke:#0F6E56,color:#085041
+  classDef web      fill:#E1F5EE,stroke:#0F6E56,color:#085041
+  classDef app      fill:#EEEDFE,stroke:#534AB7,color:#3C3489
+  classDef data     fill:#FAEEDA,stroke:#854F0B,color:#633806
+  classDef identity fill:#FAECE7,stroke:#993C1D,color:#712B13
+
+  class SCCM patch
+  class SIEM monitor
+  class BACKUP recovery
+  class CLIENT client
+  class WEB web
+  class APP app
+  class DATA data
+  class IDENTITY identity

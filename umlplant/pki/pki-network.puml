@@ -1,0 +1,38 @@
+@startnwdiag
+skin rose
+title ad.lab PKI Network Layout
+
+nwdiag {
+
+  group {
+    color = "#E1F5EE"
+    description = "PKI tier"
+    ca01
+    ca02
+  }
+
+  group {
+    color = "#EDE7FF"
+    description = "Identity tier"
+    ad01
+    ad02
+  }
+
+  network lan {
+    address = "10.0.1.0/24"
+    color   = "#E8EAF6"
+    width   = full
+
+    ca01  [address = "10.0.1.20", description = "ca01\nADLAB-ROOT-CA\nOffline root CA\nWin Server 2022"]
+    ca02  [address = "10.0.1.21", description = "ca02\nADLAB-ISSUING-CA\nEnterprise sub CA\nWin Server 2022"]
+    ad01  [address = "10.0.1.10", description = "ad01\nPrimary DC DNS1\nWin Server 2019"]
+    ad02  [address = "10.0.1.11", description = "ad02\nReplica DC\nWin Server 2022"]
+  }
+}
+
+legend
+  ca01 NIC present but should be disabled after Phase 4
+  All cert issuance goes through ca02
+  PKITransfer share on ad01 used for offline cert exchange
+end legend
+@endnwdiag
