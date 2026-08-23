@@ -1,0 +1,111 @@
+@startuml
+skin rose
+'!theme sunlust
+
+top to bottom direction
+
+title High-Level System Architecture Overview\n(Superseded — see frontend.puml, backend.puml, identity.puml, management.puml for current detail)
+
+' ── Client Layer ──────────────────────────────────────────
+package "Client Layer" {
+  actor "Internal Users\n(Domain-joined workstations)" as internal_users
+  actor "External Users\n(Browser + VPN)" as external_users
+}
+
+' ── Edge / DMZ ────────────────────────────────────────────
+package "Edge / DMZ" {
+  cloud "Firewall + Load Balancer" as edge
+  node "VPN Gateway" as vpn
+}
+
+' ── Web Tier ──────────────────────────────────────────────
+package "Web Tier" {
+  node "Web Servers\n(IIS - Load Balanced)" as web
+}
+
+' ── Gateway Tier ──────────────────────────────────────────
+package "Gateway Tier" {
+  node "API Gateway\n(Routing, Auth, Rate-limiting)" as gw
+}
+
+' ── Application Tier ──────────────────────────────────────
+package "Application Tier" {
+  node "App Servers\n(.NET)" as app
+}
+
+' ── Data Tier ─────────────────────────────────────────────
+package "Data Tier" {
+  database "SQL Database\n(Primary + Replica)" as sql
+  node "File Server\n(Active + Standby)" as fs
+}
+
+' ── Identity & Directory ──────────────────────────────────
+package "Identity & Directory" {
+  node "Domain Controllers\n(AD)" as dc
+  node "AD Certificate Server\n(Enterprise CA)" as ca
+  node "DNS + DHCP" as dns
+}
+
+' ── Management & Operations ───────────────────────────────
+package "Management Layer" {
+  node "SCCM\n(Patching & Config)" as sccm
+  node "SIEM\n(Monitoring & Logs)" as siem
+  node "Backup Server" as backup
+}
+
+' ── Main Flows ────────────────────────────────────────────
+internal_users --> web       : "Internal HTTPS / Kerberos"
+external_users --> edge      : "HTTPS 443"
+external_users --> vpn       : "VPN Tunnel"
+vpn --> edge                 : "Internal"
+
+edge --> web                 : "Load balanced HTTPS"
+web --> gw                   : "HTTPS"
+gw --> app                   : "REST"
+
+app --> sql                  : "SQL"
+app --> fs                   : "SMB"
+
+' ── Identity flows ────────────────────────────────────────
+internal_users ..> dc        : "Kerberos"
+external_users ..> dc        : "Kerberos (after VPN)"
+web ..> dc                   : "Kerberos"
+app ..> dc                   : "LDAP"
+dc --> dns                   : "Zone data & auth"
+
+' Certificate flows
+internal_users ..> ca : "Cert Enrollment"
+web ..> ca            : "Cert Enrollment"
+app ..> ca            : "Cert Enrollment"
+dc --> ca             : "Certificate templates"
+
+' ── Management flows ──────────────────────────────────────
+sccm -up-> internal_users    : "Patch/Config"
+sccm -up-> web               : "Patch/Config"
+sccm -up-> app               : "Patch/Config"
+sccm -up-> sql               : "Patch/Config"
+sccm -up-> dc                : "Patch/Config"
+sccm -up-> ca                : "Patch/Config"
+
+web --> siem                 : "Logs"
+app --> siem                 : "Logs"
+sql --> siem                 : "Logs"
+dc --> siem                  : "Logs"
+
+web --> backup               : "Backup"
+app --> backup               : "Backup"
+sql --> backup               : "Backup"
+dc --> backup               : "Backup"
+
+' Hidden links for cleaner layout
+internal_users -[hidden]right- external_users
+external_users -[hidden]right- edge
+edge -[hidden]right- web
+web -[hidden]right- gw
+gw -[hidden]right- app
+app -[hidden]right- sql
+dc -[hidden]up- app
+sccm -[hidden]right- siem
+ca -[hidden]down- dns
+
+@enduml

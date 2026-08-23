@@ -21,9 +21,16 @@ package "Application Tier" {
   node "App Server — .NET\n(Queries user/group attributes for\nfine-grained authorization)" as app1
 }
 
+' ── Edge / DMZ (for VPN) ──────────────────────────────────
+package "Edge / DMZ" {
+  node "VPN Gateway\n(Terminates VPN tunnels)" as vpn
+  node "RODC\n(Read-only DC — filtered attribute set,\nno cached credentials beyond allowed accounts)" as rodc
+}
+
 ' ── Identity Tier ─────────────────────────────────────────
 package "Identity Tier\n(Who are you and are you allowed in?)" {
   node "Domain Controllers\nAD1 primary · AD2 secondary" as dc_vip
+  node "AD Certificate Server\n(Enterprise CA)\n(Issues machine & user certificates)" as ca
 }
 
 ' ── Directory Services Tier ───────────────────────────────
@@ -33,15 +40,50 @@ package "Directory Services Tier\n(Where is everything and what address do you g
 }
 
 ' ── Connections ───────────────────────────────────────────
+' DNS resolution
 u1   --> dns_vip : "DNS lookup"
 web1 --> dns_vip : "DNS lookup"
 app1 --> dns_vip : "DNS lookup"
 
-u1   ..> dc_vip  : "Kerberos"
-web1 ..> dc_vip  : "Kerberos"
-app1 ..> dc_vip  : "LDAP"
+' Authentication
+u1      ..> dc_vip  : "Kerberos"
+web1    ..> dc_vip  : "Kerberos"
+app1    ..> dc_vip  : "LDAP"
+vpn     ..> rodc    : "Kerberos (VPN users — DMZ-local)"
+rodc    ..> dc_vip  : "Scheduled one-way replication\n(via firewall ACL — repl. ports only)"
 
+' Certificate Services
+u1      ..> ca : "Certificate Enrollment\n(SCEP / Web Enrollment / Autoenroll)"
+web1    ..> ca : "Certificate Enrollment"
+app1    ..> ca : "Certificate Enrollment"
+vpn     ..> ca : "Certificate Enrollment"
+dc_vip  --> ca : "Publishes certificate templates"
+
+' DC feeds directory services
 dc_vip --> dns_vip : "zone data"
 dc_vip --> dhcp    : "authorizes"
+
+' Hidden links to improve layout and reduce crossings
+u1 -[hidden]right- web1
+web1 -[hidden]right- app1
+app1 -[hidden]right- vpn
+vpn -[hidden]right- dc_vip
+rodc -[hidden]down- dc_vip
+
+note right of ca
+  CRL / OCSP:
+  • ca (issuing) publishes CRL via IIS
+  • Firewall ACL permits DMZ/VPN clients
+    to reach CRL Distribution Point (CDP)
+    on 443 only — no other CA access
+end note
+
+note bottom of dc_vip
+  Time sync:
+  • PDC emulator syncs from external
+    NTP source via firewall (scoped ACL)
+  • All other domain members inherit
+    time via Windows NT5DS hierarchy
+end note
 
 @enduml

@@ -1,0 +1,168 @@
+@startnwdiag
+
+skin rose
+
+<style>
+nwdiagDiagram {
+  network {
+    BackGroundColor #3A3A3A
+    LineColor #888888
+    LineThickness 2.0
+    FontSize 11
+    FontColor #brown
+    FontStyle bold
+  }
+  server {
+    LineThickness 1.0
+    FontSize 11
+    FontColor #maroon
+  }
+  arrow {
+    ' Arrow line color and address label font
+    FontSize 11
+    FontColor #black
+    FontName Monospaced
+    LineColor #gray
+  }
+  group {
+    LineColor #CC4400
+    LineThickness 1.5
+    FontColor #indigo
+    FontSize 10
+    FontStyle bold
+    Margin 5
+    Padding 5
+  }
+  legend {
+    BackGroundColor #lavender
+    LineColor #maroon
+    FontColor #navy
+    FontName Monospaced
+    FontSize 10
+  }
+}
+</style>
+
+title Libvirt Lab for Backend Architecture (Segmented)
+skinparam titleFontSize 20
+skinparam titleFontColor #maroon
+
+nwdiag {
+
+  ' ── WAN ────────────────────────────────────────────────────
+  wifi [shape = cloud, description = "Internet\nwlp2s0\n192.168.18.12"]
+  wifi -- fw01
+
+  network wan {
+    address = "10.0.0.0/30"
+    color   = "#F5F5F5"
+    width   = full
+
+    hypervisor [address = "10.0.0.1", description = "hypervisor\nKVM · libvirt\nvirbr-wan", shape = node]
+    fw01       [address = "10.0.0.2", description = "fw01\npfSense / OPNsense\nWAN leg"]
+  }
+
+  ' ── DMZ-Web — 10.0.2.0/24 — entry point only ─────────────
+  group {
+    color       = "#FFD0A8"
+    description = "Web tier (entry point — DMZ-Web leg)"
+    web01
+    web02
+  }
+
+  network dmz_web {
+    address = "10.0.2.0/24"
+    color   = "#E65100"
+    width   = full
+
+    fw01  [address = "10.0.2.1",  description = "fw01\nDMZ-Web gateway"]
+    web01 [address = "10.0.2.11", description = "web01\nIIS instance A\nWin 2025 Core"]
+    web02 [address = "10.0.2.13", description = "web02\nIIS instance B\nWin 2025 Core"]
+  }
+
+  ' ── App/Gateway — 10.0.1.0/24 ─────────────────────────────
+  ' web01/web02 already grouped above (DMZ-Web leg) — re-addressed
+  ' below without a second group (a node can only belong to one).
+
+  group {
+    color       = "#B2DFDB"
+    description = "Gateway tier — active/active pair"
+    api_gw01
+    api_gw02
+  }
+
+  group {
+    color       = "#C8E6C9"
+    description = "Application tier — business logic"
+    app01
+    app02
+  }
+
+  network app {
+    address = "10.0.1.0/24"
+    color   = "#1565C0"
+    width   = full
+
+    fw01     [address = "10.0.1.1",  description = "fw01\nApp/Gateway gateway"]
+
+    ' dual-homed DMZ-Web VMs — 2nd leg, ACL-restricted to api_gw ports only
+    web01    [address = "10.0.1.61"]
+    web02    [address = "10.0.1.63"]
+
+    api_gw01 [address = "10.0.1.41", description = "api_gw01\nRouting · Auth · Rate-limit\nWin 2025 Core"]
+    api_gw02 [address = "10.0.1.43", description = "api_gw02\nRouting · Auth · Rate-limit\nWin 2025 Core"]
+
+    app01    [address = "10.0.1.40", description = "app01 (win25)\n.NET instance A\nWin Server 2025"]
+    app02    [address = "10.0.1.42", description = "app02 (win25)\n.NET instance B\nWin Server 2025"]
+  }
+
+  ' ── Data — 10.0.6.0/24 ────────────────────────────────────
+  group {
+    color       = "#BBDEFB"
+    description = "Data tier — SQL + file storage"
+    sql01
+    sql02
+    fs01
+    fs02
+  }
+
+  network data {
+    address = "10.0.6.0/24"
+    color   = "#0D47A1"
+    width   = full
+
+    fw01  [address = "10.0.6.1",  description = "fw01\nData gateway"]
+    sql01 [address = "10.0.6.70", description = "sql01\nSQL primary (R/W)\nWin Server 2025"]
+    sql02 [address = "10.0.6.71", description = "sql02\nSQL replica (standby)\nWin Server 2025"]
+    fs01  [address = "10.0.6.31", description = "fs01\nFile server — active\nWin Server 2025"]
+    fs02  [address = "10.0.6.32", description = "fs02\nFile server — standby\nWin Server 2025"]
+  }
+
+  ' ── Identity/PKI — 10.0.7.0/24 (auth target for app tier) ─
+  group {
+    color       = "#B39DDB"
+    description = "Identity tier (auth target)"
+    ad01
+    ad02
+  }
+
+  network identity {
+    address = "10.0.7.0/24"
+    color   = "#4527A0"
+    width   = full
+
+    fw01 [address = "10.0.7.1",  description = "fw01\nIdentity/PKI gateway"]
+    ad01 [address = "10.0.7.10", description = "ad01\nPrimary DC · DNS1"]
+    ad02 [address = "10.0.7.11", description = "ad02\nReplica DC"]
+  }
+
+}
+
+legend
+  WAN — fw01 leg                DMZ-Web — web public leg      App/GW — gw+app tiers         Data — SQL+fs                 Identity/PKI — auth target
+  Auth: web->gw->app->ad        Data: app->sql/fs (std=02)    web01/02: DMZ+App legs (ACL)
+  Corrections vs. prior single-LAN design:
+  api_gw active/active          Data/Identity: app-only ACL   Domain: ad.lab
+end legend
+
+@endnwdiag

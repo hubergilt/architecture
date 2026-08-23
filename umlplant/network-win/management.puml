@@ -1,0 +1,81 @@
+@startuml
+skin rose
+'!theme sunlust
+
+title Management & Operations
+
+' ── Patch & Config ────────────────────────────────────────
+package "Patch & Config\n(SCCM / Endpoint Manager | Enforces compliance)" {
+  node "SCCM Endpoint Manager" as sccm
+}
+
+' ── Managed Infrastructure ────────────────────────────────
+package "Managed Infrastructure" {
+  node "Internal Clients\n(Domain-joined workstations)" as internal_clients
+  node "External Clients\n(Remote / VPN users)" as external_clients
+  node "Web Tier\n(IIS servers)" as web
+  node "Application Tier\n(.NET servers)" as app
+  node "Data Tier\n(SQL · File server)" as data
+  node "Identity Tier\n(Domain controllers)" as identity
+  node "Edge Devices\n(Firewall, VPN gateway, WAF, load balancer)" as edge
+}
+
+' ── Admin Access ───────────────────────────────────────────
+package "Admin Access" {
+  node "Bastion / Jump Host\n(RDP gateway)" as jump
+}
+
+' ── Monitoring & Audit ────────────────────────────────────
+package "Monitoring & Audit\n(Passive observer | Logs & alerts)" {
+  node "SIEM" as siem
+}
+
+' ── Backup & Recovery ─────────────────────────────────────
+package "Backup & Recovery\n(Last line of defence)" {
+  node "Backup Server\n(On-prem, same LAN as protected tiers —\noffsite/DR copy not yet implemented)" as backup
+}
+
+' ── Connections ───────────────────────────────────────────
+' Patching & Config
+sccm --> internal_clients : "patch / config"
+sccm --> web              : "patch / config"
+sccm --> app              : "patch / config"
+sccm --> data             : "patch / config"
+sccm --> identity         : "patch / config"
+
+' Note: External clients are typically managed via VPN or MDM, not directly by SCCM
+sccm ..> external_clients : "patch / config\n(via VPN or MDM)"
+
+' Note: edge devices are appliances, not domain-joined — vendor/firmware
+' patch process, not SCCM
+sccm ..> edge : "firmware / patch\n(vendor process, not domain-joined)"
+
+' Logging to SIEM
+internal_clients --> siem : "logs & events"
+web              --> siem : "logs & events"
+app              --> siem : "logs & events"
+data             --> siem : "logs & events"
+identity         --> siem : "logs & events"
+external_clients --> siem : "logs & events\n(via VPN)"
+edge             --> siem : "logs & events\n(firewall, VPN, WAF, LB)"
+
+' Backup (only managed infrastructure)
+web      --> backup : "backup"
+app      --> backup : "backup"
+data     --> backup : "backup"
+identity --> backup : "backup"
+edge     ..> backup : "config backup only\n(out-of-band)"
+
+' Admin access via bastion
+jump ..> sccm     : "RDP (admin)"
+jump ..> siem     : "RDP (admin)"
+jump ..> backup   : "RDP (admin)"
+jump ..> edge     : "mgmt console (admin)"
+
+' Hidden links for better layout
+internal_clients -[hidden]right- external_clients
+external_clients -[hidden]right- web
+web -[hidden]right- edge
+jump -[hidden]down- sccm
+
+@enduml

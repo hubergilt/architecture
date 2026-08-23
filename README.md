@@ -31,14 +31,47 @@ architecture/
 │   ├── dblink/            # Database link diagrams
 │   ├── identity/          # Identity domain diagrams
 │   └── winnet/            # Windows networking diagrams
-└── umlplant/              # PlantUML diagram definitions
-    ├── all-themes.puml    # Theme preview SVG
-    ├── all-themes.svg     # Theme preview SVG
-    ├── identity.puml      # Identity diagram
     ├── identity/          # Identity sub-diagrams
+    │   ├── identity-ds.puml
+    │   ├── identity-ds.svg
+    │   ├── identity-nw.puml
+    │   ├── identity-nw.svg
+    │   ├── identity.puml
+    │   └── identity.svg
     ├── network.puml       # Network architecture diagram
+    ├── network.svg
+    ├── network-win/       # Windows networking diagrams
+    │   ├── frontend.puml
+    │   ├── frontend.svg
+    │   ├── general.puml
+    │   ├── general.svg
+    │   ├── backend.puml
+    │   ├── backend.svg
+    │   ├── management.puml
+    │   ├── management.svg
+    │   ├── identity.puml
+    │   ├── identity.svg
+    │   └── ...
     ├── pki/               # PKI infrastructure diagrams
-    └── winnet/            # Windows networking diagrams
+    ├── sequence/          # Sequence diagrams
+    │   ├── sequence.puml
+    │   └── sequence.svg
+    ├── skins-themes/      # Theme preview diagrams
+    │   ├── themes.puml
+    │   └── ...
+    └── some-themes/       # Sample theme definitions
+        ├── amiga/
+        ├── blueprint/
+        ├── crt-amber/
+        ├── frontend.puml
+        ├── general.puml
+        ├── identity.puml
+        ├── management.puml
+        ├── mars/
+        ├── mimeograph/
+        ├── minty/
+        ├── rose/
+        └── sunlust/
 ```
 
 ## Generated Output

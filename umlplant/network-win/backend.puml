@@ -1,0 +1,65 @@
+@startuml
+skin rose
+'!theme sunlust
+
+top to bottom direction
+
+title Backend Architecture
+
+' ── Web Tier ──────────────────────────────────────────────
+package "Web Tier\n(Entry point | Receives all incoming HTTP traffic)" {
+  node "Web 1 — IIS\n(App server instance A)" as web1
+  node "Web 2 — IIS\n(App server instance B)" as web2
+}
+
+' ── Gateway Tier ──────────────────────────────────────────
+package "Gateway Tier\n(Traffic controller | Active/active pair)" {
+  node "API Gateway 1\n(Routing, auth, rate-limiting)" as api_gw
+  node "API Gateway 2\n(Routing, auth, rate-limiting)" as api_gw2
+}
+
+' ── Application Tier ──────────────────────────────────────
+package "Application Tier\n(Internal | Business logic)" {
+  node "App 1 — .NET\n(App server instance A)" as app1
+  node "App 2 — .NET\n(App server instance B)" as app2
+}
+
+' ── Data Tier ─────────────────────────────────────────────
+package "Data Tier\n(Persistent storage | Relational DB + File storage)" {
+  database "SQL Primary\n(Read / write)" as sql_primary
+  database "SQL Secondary\n(Replica — standby)" as sql_secondary
+  node "File Server\n(Active share)" as fs
+  node "File Server\n(Standby)" as fs_standby
+}
+
+' ── Authentication Flow (dotted lines) ────────────────────
+web1 ..> api_gw  : "Auth token / Kerberos ticket"
+web2 ..> api_gw2 : "Auth token / Kerberos ticket"
+api_gw  ..> app1 : "Delegated auth (impersonation)"
+api_gw2 ..> app2 : "Delegated auth (impersonation)"
+
+' ── Main Data Flow ────────────────────────────────────────
+web1 --> api_gw  : "HTTPS"
+web2 --> api_gw2 : "HTTPS"
+api_gw  --> app1 : "REST"
+api_gw  --> app2 : "REST"
+api_gw2 --> app1 : "REST"
+api_gw2 --> app2 : "REST"
+app1   --> sql_primary : "SQL"
+app2   --> sql_primary : "SQL"
+sql_primary ..> sql_secondary : "replication"
+app1   --> fs : "SMB"
+app2   --> fs : "SMB"
+fs     ..> fs_standby : "sync"
+
+' ── Note ──────────────────────────────────────────────────
+note right of api_gw
+  Authentication Flow:
+  • Internal users → Kerberos ticket delegation
+  • External users → Token-based (after VPN)
+  • API Gateway validates & forwards identity
+  • Gateway 1 & 2 are active/active behind a
+    health-checked route — no single choke point
+end note
+
+@enduml

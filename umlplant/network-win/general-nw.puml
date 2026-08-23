@@ -1,0 +1,279 @@
+@startnwdiag
+
+skin rose
+
+<style>
+nwdiagDiagram {
+  network {
+    BackGroundColor #3A3A3A
+    LineColor #888888
+    LineThickness 2.0
+    FontSize 11
+    FontColor #brown
+    FontStyle bold
+  }
+  server {
+    LineThickness 1.0
+    FontSize 11
+    FontColor #maroon
+  }
+  arrow {
+    ' Arrow line color and address label font
+    FontSize 11
+    FontColor #black
+    FontName Monospaced
+    LineColor #gray
+  }
+  group {
+    LineColor #CC4400
+    LineThickness 1.5
+    FontColor #indigo
+    FontSize 10
+    FontStyle bold
+    Margin 5
+    Padding 5
+  }
+  legend {
+    BackGroundColor #lavender
+    LineColor #maroon
+    FontColor #navy
+    FontName Monospaced
+    FontSize 10
+  }
+}
+</style>
+
+title Libvirt Lab — Consolidated Network Topology (Segmented)\n(Combines frontend-nw, backend-nw, identity-nw, management-nw)
+skinparam titleFontSize 20
+skinparam titleFontColor #maroon
+
+nwdiag {
+
+  ' ── WAN — point-to-point /30 ──────────────────────────────
+  wifi [shape = cloud, description = "Internet\nwlp2s0\n192.168.18.12"]
+  wifi -- fw01
+
+  network wan {
+    address = "10.0.0.0/30"
+    color   = "#F5F5F5"
+    width   = full
+
+    hypervisor [address = "10.0.0.1", description = "hypervisor\nKVM · libvirt\nvirbr-wan", shape = node]
+    fw01       [address = "10.0.0.2", description = "fw01\npfSense / OPNsense\nWAN leg"]
+  }
+
+  ' ── Clients — 10.0.4.0/24 ─────────────────────────────────
+  group {
+    color       = "#D1C4E9"
+    description = "Client layer"
+    client01
+  }
+
+  network clients {
+    address = "10.0.4.0/24"
+    color   = "#5E35B1"
+    width   = full
+
+    fw01     [address = "10.0.4.1",  description = "fw01\nclient gateway"]
+    client01 [address = "10.0.4.10", description = "client01\nDomain-joined workstation"]
+  }
+
+  ' ── DMZ-Web — 10.0.2.0/24 ─────────────────────────────────
+  group {
+    color       = "#FFD0A8"
+    description = "Web edge"
+    waf01
+    lb01
+  }
+
+  group {
+    color       = "#FFE0B2"
+    description = "Web tier"
+    web01
+    web02
+  }
+
+  group {
+    color       = "#F48FB1"
+    description = "DMZ identity broker"
+    rodc01
+  }
+
+  network dmz_web {
+    address = "10.0.2.0/24"
+    color   = "#E65100"
+    width   = full
+
+    fw01   [address = "10.0.2.1",  description = "fw01\nDMZ-Web gateway"]
+    web01  [address = "10.0.2.11", description = "web01\nIIS instance A"]
+    waf01  [address = "10.0.2.12", description = "waf01\nL7 protection — OWASP"]
+    web02  [address = "10.0.2.13", description = "web02\nIIS instance B"]
+    lb01   [address = "10.0.2.14", description = "lb01\nLoad balancer"]
+    rodc01 [address = "10.0.2.15", description = "rodc01\nRead-only DC — DMZ-Web leg"]
+  }
+
+  ' ── DMZ-VPN — 10.0.5.0/24 ─────────────────────────────────
+  group {
+    color       = "#FFCCBC"
+    description = "VPN edge"
+    vpn01
+  }
+
+  network dmz_vpn {
+    address = "10.0.5.0/24"
+    color   = "#D84315"
+    width   = full
+
+    fw01   [address = "10.0.5.1",  description = "fw01\nDMZ-VPN gateway"]
+    vpn01  [address = "10.0.5.10", description = "vpn01\nRRAS / IKEv2 — single-armed,\nno LAN NIC; fw01 routes\ndecrypted traffic"]
+    rodc01 [address = "10.0.5.15", description = "rodc01\nRead-only DC — DMZ-VPN leg"]
+  }
+
+  ' ── App/Gateway — 10.0.1.0/24 ─────────────────────────────
+  group {
+    color       = "#B2DFDB"
+    description = "Gateway tier — active/active pair"
+    api_gw01
+    api_gw02
+  }
+
+  group {
+    color       = "#C8E6C9"
+    description = "Application tier"
+    app01
+    app02
+  }
+
+  group {
+    color       = "#A5D6A7"
+    description = "Services tier"
+    dhcp01
+  }
+
+  network app {
+    address = "10.0.1.0/24"
+    color   = "#1565C0"
+    width   = full
+
+    fw01     [address = "10.0.1.1",  description = "fw01\nApp/Gateway gateway"]
+
+    ' dual-homed DMZ-Web VMs — 2nd leg, ACL-restricted to api_gw ports only
+    web01    [address = "10.0.1.61"]
+    web02    [address = "10.0.1.63"]
+
+    api_gw01 [address = "10.0.1.41", description = "api_gw01\nRouting · Auth · Rate-limit"]
+    api_gw02 [address = "10.0.1.43", description = "api_gw02\nRouting · Auth · Rate-limit"]
+
+    app01    [address = "10.0.1.40", description = "app01\n.NET instance A"]
+    app02    [address = "10.0.1.42", description = "app02\n.NET instance B"]
+
+    dhcp01   [address = "10.0.1.30", description = "dhcp01\nDHCP — serves clients subnet\nvia fw01 relay (ip helper)"]
+  }
+
+  ' ── Data — 10.0.6.0/24 ────────────────────────────────────
+  group {
+    color       = "#BBDEFB"
+    description = "Data tier"
+    sql01
+    sql02
+    fs01
+    fs02
+  }
+
+  network data {
+    address = "10.0.6.0/24"
+    color   = "#0D47A1"
+    width   = full
+
+    fw01  [address = "10.0.6.1",  description = "fw01\nData gateway"]
+    sql01 [address = "10.0.6.70", description = "sql01\nSQL primary (R/W)"]
+    sql02 [address = "10.0.6.71", description = "sql02\nSQL replica (standby)"]
+    fs01  [address = "10.0.6.31", description = "fs01\nFile server — active"]
+    fs02  [address = "10.0.6.32", description = "fs02\nFile server — standby"]
+  }
+
+  ' ── Identity/PKI — 10.0.7.0/24 ────────────────────────────
+  group {
+    color       = "#B39DDB"
+    description = "Identity tier"
+    ad01
+    ad02
+  }
+
+  group {
+    color       = "#9575CD"
+    description = "PKI tier"
+    ca01
+    ca02
+  }
+
+  network identity {
+    address = "10.0.7.0/24"
+    color   = "#4527A0"
+    width   = full
+
+    fw01 [address = "10.0.7.1",  description = "fw01\nIdentity/PKI gateway"]
+    ad01 [address = "10.0.7.10", description = "ad01\nPrimary DC · DNS1"]
+    ad02 [address = "10.0.7.11", description = "ad02\nReplica DC"]
+    ca01 [address = "10.0.7.20", description = "ca01\nOffline root CA\nNIC unconfigured"]
+    ca02 [address = "10.0.7.21", description = "ca02\nIssuing CA · ADCS\npublishes CRL/OCSP via IIS"]
+  }
+
+  ' ── MGMT — 10.0.3.0/24 · isolated control plane ───────────
+  group {
+    color       = "#FFF59D"
+    description = "Patch & Config"
+    sccm01
+  }
+
+  group {
+    color       = "#F8BBD0"
+    description = "Monitoring & Audit"
+    siem01
+  }
+
+  group {
+    color       = "#B3E5FC"
+    description = "Backup & Recovery"
+    backup01
+  }
+
+  group {
+    color       = "#CFD8DC"
+    description = "Admin Access"
+    jump01
+  }
+
+  network mgmt {
+    address = "10.0.3.0/24"
+    color   = "#2E7D32"
+    width   = full
+
+    hypervisor [address = "10.0.3.254", description = "hypervisor\nKVM · libvirt\nvirbr-mgmt", shape = node]
+    fw01       [address = "10.0.3.1",   description = "fw01\nmgmt console"]
+    jump01     [address = "10.0.3.10",  description = "jump01\nBastion · RDP GW —\nsole entry point, MGMT-only"]
+
+    sccm01     [address = "10.0.3.20",  description = "sccm01\nSCCM — MGMT-only,\nreaches other subnets via ACL"]
+    siem01     [address = "10.0.3.21",  description = "siem01\nSIEM — MGMT-only,\nreaches other subnets via ACL"]
+    backup01   [address = "10.0.3.22",  description = "backup01\nBackup — MGMT-only,\nreaches other subnets via ACL\n(offsite/DR copy not yet implemented)"]
+
+    ' edge devices — OOB mgmt legs
+    vpn01      [address = "10.0.3.11",  description = "vpn01 — OOB mgmt leg"]
+    waf01      [address = "10.0.3.12",  description = "waf01 — OOB mgmt leg"]
+    lb01       [address = "10.0.3.13",  description = "lb01 — OOB mgmt leg"]
+    rodc01     [address = "10.0.3.14",  description = "rodc01 — OOB mgmt leg"]
+  }
+
+}
+
+legend
+  WAN — fw01 leg                Clients — internal WS         DMZ-Web — web/waf/lb+rodc     DMZ-VPN — VPN+rodc            App/GW — gw/app/dhcp          Data — SQL+fs
+  Identity/PKI — DC+CA          MGMT — ctrl plane
+  Firewall ACL matrix (summary):
+  Inet->Web:443                 Inet->VPN:443/500/4500        Web->App(gw):443/8443         VPN->App: fw-routed           rodc->AD: repl only           App->Data:1433/445
+  App->AD:389/88/445            DMZ->AD:443 CDP only          Clients->App: dhcp relay      MGMT->all: patch/log/RDP
+  Corrections vs. prior single-LAN design:
+  vpn/waf not dual-homed        sccm/siem/bkup=MGMT-only      Data/Identity own subnets     Gap: fw/vpn/waf/lb no HA      Gap: backup no offsite        Domain: ad.lab
+end legend
+
+@endnwdiag

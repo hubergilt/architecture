@@ -1,0 +1,130 @@
+@startuml
+
+'skin debug
+skin plantuml
+'skin rose
+
+'!theme amiga
+
+'!$PUML_BGCOLOR = "#F2F2F2"
+'!$PUML_MODE    = "light"
+'!$PUML_OUTLINE = "false"
+'!theme aws-orange
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme black-knight
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme bluegray
+
+'!theme blueprint
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme carbon-gray
+
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme cerulean
+
+'!$PUML_BGCOLOR = "#F2F2F2"
+'!theme cloudscape-design
+
+'!theme crt-amber
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme cyborg
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme hacker
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme hacker
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme mars
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme materia
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme metal
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme mimeograph
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme minty
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme mono
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme _none_
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme plain
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme reddress-darkblue
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme reddress-lightblue
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme sandstone
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme silver
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme sketchy
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme spacelab
+
+'!theme sunlust
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme superhero
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme toy
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme united
+
+'!$BGCOLOR = "#F2F2F2"
+'!theme vibrant
+
+title Frontend Network Architecture
+
+' ── Client Layer ──────────────────────────────────────────
+frame "Client Layer\n(public | HTTPS / VPN entry point)" {
+  actor       "User Workstation\nHTTPS browser traffic"  as workstation
+  actor       "VPN User\nRemote encrypted access"        as vpn_user
+}
+
+' ── Edge / DMZ ────────────────────────────────────────────
+frame "Edge / DMZ\n(DMZ | Edge buffer zone)" {
+  node      "VPN Gateway\nTerminates VPN tunnels"      as vpn_gateway
+  cloud     "Firewall\nPacket filtering L3/L4"         as firewall
+  node      "Load Balancer\nDistributes across backends" as load_balancer
+}
+
+' ── Backend / Internal ────────────────────────────────────
+frame "Backend / Internal\n(Internal | App server tier)" {
+  cloud       "WAF\nL7 inspection  OWASP threats"        as waf
+  node        "Web 1 — IIS\nApp server instance A"       as web1
+  node   "Web 2 — IIS\nApp server instance B"       as web2
+}
+
+' ── Connections ───────────────────────────────────────────
+workstation  --> firewall      : "HTTPS 443"
+vpn_user     --> vpn_gateway   : "VPN tunnel"
+vpn_gateway  ..> firewall      : "internal handoff"
+firewall     --> load_balancer : "allow 443"
+load_balancer --> waf          : "load balanced"
+waf          --> web1          : "filtered HTTP/S"
+waf          --> web2          : "filtered HTTP/S"
+
+@enduml

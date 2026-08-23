@@ -1,0 +1,147 @@
+@startnwdiag
+
+skin rose
+
+<style>
+nwdiagDiagram {
+  network {
+    BackGroundColor #3A3A3A
+    LineColor #888888
+    LineThickness 2.0
+    FontSize 11
+    FontColor #brown
+    FontStyle bold
+  }
+  server {
+    LineThickness 1.0
+    FontSize 11
+    FontColor #maroon
+  }
+  arrow {
+    ' Arrow line color and address label font
+    FontSize 11
+    FontColor #black
+    FontName Monospaced
+    LineColor #gray
+  }
+  group {
+    LineColor #CC4400
+    LineThickness 1.5
+    FontColor #indigo
+    FontSize 10
+    FontStyle bold
+    Margin 5
+    Padding 5
+  }
+  legend {
+    BackGroundColor #lavender
+    LineColor #maroon
+    FontColor #navy
+    FontName Monospaced
+    FontSize 10
+  }
+}
+</style>
+
+title Libvirt Lab for Identity & Directory Services (Segmented)
+skinparam titleFontSize 20
+skinparam titleFontColor #maroon
+
+nwdiag {
+
+  ' ── WAN ────────────────────────────────────────────────────
+  wifi [shape = cloud, description = "Internet\nwlp2s0\n192.168.18.12"]
+  wifi -- fw01
+
+  network wan {
+    address = "10.0.0.0/30"
+    color   = "#F5F5F5"
+    width   = full
+
+    hypervisor [address = "10.0.0.1", description = "hypervisor\nKVM · libvirt\nvirbr-wan", shape = node]
+    fw01       [address = "10.0.0.2", description = "fw01\npfSense / OPNsense\nWAN leg"]
+  }
+
+  ' ── DMZ-Web — 10.0.2.0/24 (auth broker's web-side leg) ────
+  group {
+    color       = "#F48FB1"
+    description = "DMZ identity broker"
+    rodc01
+  }
+
+  network dmz_web {
+    address = "10.0.2.0/24"
+    color   = "#E65100"
+    width   = full
+
+    fw01   [address = "10.0.2.1",  description = "fw01\nDMZ-Web gateway"]
+    rodc01 [address = "10.0.2.15", description = "rodc01\nRead-only DC — DMZ-Web leg\n(serves web01/waf01 auth)"]
+  }
+
+  ' ── DMZ-VPN — 10.0.5.0/24 (auth broker's VPN-side leg) ────
+  network dmz_vpn {
+    address = "10.0.5.0/24"
+    color   = "#D84315"
+    width   = full
+
+    fw01   [address = "10.0.5.1",  description = "fw01\nDMZ-VPN gateway"]
+    rodc01 [address = "10.0.5.15", description = "rodc01\nRead-only DC — DMZ-VPN leg\n(serves vpn01 auth)"]
+  }
+
+  ' ── Identity/PKI — 10.0.7.0/24 ────────────────────────────
+  group {
+    color       = "#B39DDB"
+    description = "Identity tier"
+    ad01
+    ad02
+  }
+
+  group {
+    color       = "#9575CD"
+    description = "PKI tier"
+    ca01
+    ca02
+  }
+
+  network identity {
+    address = "10.0.7.0/24"
+    color   = "#4527A0"
+    width   = full
+
+    fw01 [address = "10.0.7.1",  description = "fw01\nIdentity/PKI gateway"]
+    ad01 [address = "10.0.7.10", description = "ad01 (win19)\nPrimary DC · DNS1\nWin Server 2019"]
+    ad02 [address = "10.0.7.11", description = "ad02 (win22)\nReplica DC\nWin Server 2022"]
+    ca01 [address = "10.0.7.20", description = "ca01\nOffline root CA\nNIC unconfigured\nWin Server 2022"]
+    ca02 [address = "10.0.7.21", description = "ca02\nIssuing CA · ADCS\npublishes CRL/OCSP via IIS\nWin Server 2022"]
+  }
+
+  ' ── MGMT — 10.0.3.0/24 · isolated control plane ───────────
+  group {
+    color       = "#CFD8DC"
+    description = "Admin Access"
+    jump01
+  }
+
+  network mgmt {
+    address = "10.0.3.0/24"
+    color   = "#2E7D32"
+    width   = full
+
+    hypervisor [address = "10.0.3.254", description = "hypervisor\nKVM · libvirt\nvirbr-mgmt", shape = node]
+    fw01       [address = "10.0.3.1",   description = "fw01\nmgmt console"]
+    jump01     [address = "10.0.3.10",  description = "jump01\nBastion · RDP GW\nMGMT-only"]
+    rodc01     [address = "10.0.3.14",  description = "rodc01 — OOB mgmt leg"]
+  }
+
+}
+
+legend
+  WAN — hypervisor NAT            DMZ-Web — rodc web leg          DMZ-VPN — rodc VPN leg          Identity/PKI — ACL-gated
+  MGMT — jump+rodc OOB            DHCP now in App/GW              fs01/app01 moved to Data/App    ca01: NIC unconfigured
+  jump01: MGMT-only, RDP ACL
+  Corrections applied:
+  rodc01: DMZ-Web+VPN legs only   Repl: rodc01->ad01 sched.       CRL/OCSP: ca02 via IIS:443      Time: ad01 PDCe<->NTP
+  Gap: rodc01 single instance     Domain: ad.lab
+end legend
+
+@endnwdiag
